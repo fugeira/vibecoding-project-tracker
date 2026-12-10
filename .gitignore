@@ -7,3 +7,6 @@ dist
 .idea
 .vscode
 *.log
+
+# Design reference material (large images, Figma Make export)
+References/

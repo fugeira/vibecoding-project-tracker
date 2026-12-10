@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { getDueInfo } from './dueState.js';
 
 /**
  * VibeFlow — Kanban board for vibecoding tasks.
@@ -8,7 +9,7 @@ import { useState, useEffect } from 'react';
  *   - M5  crud-modal    : done here (+ Task, click card to edit, status dropdown, delete).
  *   - M6  tag-style     : done here (type label, corner icon and accent shared by card and modal).
  *   - M7  task-owner    : done here (avatars, team strip + filter, hand-off dropdown, toast).
- *   - M8  due-tint      : due date shown as plain text; TODO M8 adds tinting.
+ *   - M8  due-tint      : done here (due chip tinted by state; logic lives in src/dueState.js).
  *   - M9  context       : fields exist on the model; TODO M9 adds the modal field.
  *   - M10 copy-prompt   : TODO M10.
  *   - M11 project-deliverables : TODO M11 — Anchor Board above the board.
@@ -58,14 +59,6 @@ function daysFromToday(offset) {
   return toISODate(date);
 }
 
-function formatDate(iso) {
-  const [y, m, d] = iso.split('-').map(Number);
-  return new Date(y, m - 1, d).toLocaleDateString('en-US', {
-    month: 'short',
-    day: 'numeric',
-  });
-}
-
 // ---------- Task model ----------
 
 /** Fills in every field so a task is always the full shape. */
@@ -106,7 +99,7 @@ function buildSeedTasks() {
       type: 'bug',
       status: 'in-progress',
       assignee: 'Claude Code',
-      dueDate: daysFromToday(1),
+      dueDate: daysFromToday(0),
       createdDate: daysFromToday(-1),
     }),
     createTask({
@@ -116,7 +109,7 @@ function buildSeedTasks() {
       type: 'feature',
       status: 'review',
       assignee: 'Figma Make',
-      dueDate: daysFromToday(2),
+      dueDate: daysFromToday(-2),
       createdDate: daysFromToday(-4),
     }),
     createTask({
@@ -323,7 +316,7 @@ function OwnerControl({ task, highlighted, onHandoff }) {
       }`}
     >
       <Avatar name={task.assignee} size="md" />
-      <span className="truncate text-[13px] font-medium text-text-primary">{task.assignee}</span>
+      <span className="truncate text-xs font-medium text-text-primary">{task.assignee}</span>
       <Icon paths={CHEVRON_DOWN_PATHS} className="h-3.5 w-3.5 shrink-0 text-text-muted" />
       <select
         aria-label={`Hand off “${task.title}” to…`}
@@ -387,11 +380,65 @@ function TeamStrip({ tasks, filter, onFilter }) {
   );
 }
 
-function TaskCard({ task, onOpen, highlighted, onHandoff }) {
+// ---------- Due-date chip (M8) ----------
+
+// Lucide icons: calendar, clock, circle-alert, check. Each state also has its own wording,
+// so the state never depends on color alone.
+const DUE_ICON_PATHS = {
+  calm: [
+    'M8 2v4',
+    'M16 2v4',
+    'M3 10h18',
+    'M19 4H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2z',
+  ],
+  warning: ['M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0z', 'M12 6v6l4 2'],
+  alarm: ['M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0z', 'M12 8v4', 'M12 16h.01'],
+  done: ['M20 6 9 17l-5-5'],
+};
+
+// Four visibly different chips. Full class strings so Tailwind can see them.
+//   calm    pale green + lime ring     warning  butter + amber ring (dark text)
+//   alarm   solid crimson, white text  done     neutral lavender-gray, muted text
+const DUE_STYLES = {
+  calm: {
+    chip: 'bg-due-safe text-text-primary ring-1 ring-brand-accent',
+    icon: 'text-type-feature',
+  },
+  warning: {
+    chip: 'bg-due-warning text-text-primary ring-1 ring-due-warning-accent/70',
+    icon: 'text-due-warning-accent',
+  },
+  alarm: {
+    chip: 'bg-due-overdue-accent text-white font-semibold',
+    icon: 'text-white',
+  },
+  done: {
+    chip: 'bg-due-neutral text-text-muted',
+    icon: 'text-text-muted',
+  },
+};
+
+function DueChip({ info }) {
+  if (!info) return null;
+  const style = DUE_STYLES[info.state];
+
+  return (
+    <span
+      title={info.title}
+      data-due-state={info.state}
+      className={`inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full px-1.5 py-0.5 text-[11px] font-medium ${style.chip}`}
+    >
+      <Icon paths={DUE_ICON_PATHS[info.state]} className={`h-3 w-3 ${style.icon}`} />
+      {info.label}
+    </span>
+  );
+}
+
+function TaskCard({ task, onOpen, highlighted, onHandoff, now }) {
   const type = TYPE_STYLES[task.type] ?? TYPE_STYLES.feature;
 
   return (
-    <li className="relative cursor-pointer overflow-hidden rounded-2xl bg-surface-card py-3 pl-5 pr-4 shadow-sm ring-1 ring-black/5 transition-shadow hover:shadow-md focus-within:ring-2 focus-within:ring-brand-primary">
+    <li className="relative cursor-pointer overflow-hidden rounded-2xl bg-surface-card py-3 pl-4 pr-3 shadow-sm ring-1 ring-black/5 transition-shadow hover:shadow-md focus-within:ring-2 focus-within:ring-brand-primary">
       <span aria-hidden="true" className={`absolute inset-y-0 left-0 w-1.5 ${type.stripe}`} />
 
       {/* Type label on the left, type icon in the top-right corner. */}
@@ -427,17 +474,13 @@ function TaskCard({ task, onOpen, highlighted, onHandoff }) {
 
       <div className="mt-3 flex items-center justify-between gap-2">
         <OwnerControl task={task} highlighted={highlighted} onHandoff={onHandoff} />
-        {task.dueDate && (
-          <span className="shrink-0 whitespace-nowrap font-mono text-xs text-text-muted">
-            Due {formatDate(task.dueDate)}
-          </span>
-        )}
+        <DueChip info={getDueInfo(task, now)} />
       </div>
     </li>
   );
 }
 
-function Column({ stage, tasks, onOpen, notice, onHandoff }) {
+function Column({ stage, tasks, onOpen, notice, onHandoff, now }) {
   return (
     <section
       aria-labelledby={`col-${stage.id}`}
@@ -468,6 +511,7 @@ function Column({ stage, tasks, onOpen, notice, onHandoff }) {
               onOpen={onOpen}
               highlighted={notice?.taskId === task.id}
               onHandoff={onHandoff}
+              now={now}
             />
           ))}
         </ul>
@@ -697,7 +741,18 @@ function TaskModal({ task, defaultAssignee, onSave, onDelete, onClose }) {
   );
 }
 
+/** Current time, refreshed every minute so due states change on their own (e.g. at midnight). */
+function useNow(intervalMs = 60_000) {
+  const [now, setNow] = useState(() => new Date());
+  useEffect(() => {
+    const id = setInterval(() => setNow(new Date()), intervalMs);
+    return () => clearInterval(id);
+  }, [intervalMs]);
+  return now;
+}
+
 export default function App() {
+  const now = useNow();
   // Seeded on first load only; afterwards whatever is in localStorage wins
   // (including an empty list after every task has been deleted).
   const [tasks, setTasks] = useLocalStorage(STORAGE_KEY, SEED_TASKS);
@@ -780,6 +835,7 @@ export default function App() {
             onOpen={(task) => setModal({ task })}
             notice={notice}
             onHandoff={handleHandoff}
+            now={now}
           />
         ))}
       </main>

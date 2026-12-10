@@ -48,6 +48,9 @@ export default {
           warning: '#FCFBE2',
           overdue: '#FEF2F8',
           neutral: '#E9E8F6',
+          // Stronger companions for the ring/icon (warning) and the solid chip (overdue).
+          'warning-accent': '#8A5A00', // ring-due-warning-accent
+          'overdue-accent': '#A3173A', // bg-due-overdue-accent
         },
         // Neutral lavender surface for validation errors and delete confirmation.
         // Deliberately separate from the bug type colors.

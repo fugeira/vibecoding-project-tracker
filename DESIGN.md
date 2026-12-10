@@ -50,10 +50,14 @@ These are the colors the build milestones will reference. Once chosen, paste the
 
 | Token | Hex | When used |
 |---|---|---|
-| `due-safe` | `#F2FAD8` | More than 2 days out |
-| `due-warning` | `#FCFBE2` | Less than 24 hours |
-| `due-overdue` | `#FEF2F8` | Past due |
-| `due-neutral` | `#E9E8F6` | Done (overrides date) |
+| `due-safe` | `#F2FAD8` | Calm: 24 hours or more left (covers "more than 2 days out" and "due tomorrow"). Pale green chip with a `brand-accent` ring and a calendar icon. |
+| `due-warning` | `#FCFBE2` | Warning: less than 24 hours left (due today). Butter chip with a `due-warning-accent` ring and a clock icon. |
+| `due-overdue` | `#FEF2F8` | Reserved. Matches the bug tint, so the Overdue chip uses the solid `due-overdue-accent` instead. |
+| `due-neutral` | `#E9E8F6` | Done (overrides date). Muted chip with a check icon. |
+| `due-warning-accent` | `#8A5A00` | Ring and icon on the warning chip (about 5.7:1 on `due-warning`). |
+| `due-overdue-accent` | `#A3173A` | Solid Overdue chip with white text (about 7.7:1). |
+
+A task is due at the end of its due day (local time). Rules live in `src/dueState.js`; a task in Done is always neutral.
 
 ### Alerts (validation errors, delete confirmation)
 

@@ -1,5 +1,7 @@
 import { useState, useEffect } from 'react';
 import { getDueInfo } from './dueState.js';
+import { AI_TOOLS, CONTEXT_TEMPLATE, formatRelative } from './context.js';
+import Markdown from './Markdown.jsx';
 
 /**
  * VibeFlow — Kanban board for vibecoding tasks.
@@ -10,7 +12,7 @@ import { getDueInfo } from './dueState.js';
  *   - M6  tag-style     : done here (type label, corner icon and accent shared by card and modal).
  *   - M7  task-owner    : done here (avatars, team strip + filter, hand-off dropdown, toast).
  *   - M8  due-tint      : done here (due chip tinted by state; logic lives in src/dueState.js).
- *   - M9  context       : fields exist on the model; TODO M9 adds the modal field.
+ *   - M9  context       : done here (Context + AI tool in the modal, Markdown preview; helpers in src/context.js).
  *   - M10 copy-prompt   : TODO M10.
  *   - M11 project-deliverables : TODO M11 — Anchor Board above the board.
  */
@@ -533,8 +535,15 @@ const BTN =
  * Only the form fields are passed to onSave; id, createdDate and the
  * context fields are handled by App so they are never lost.
  */
-function TaskModal({ task, defaultAssignee, onSave, onDelete, onClose }) {
+function TaskModal({ task, defaultAssignee, now, onSave, onDelete, onClose }) {
   const isEdit = task !== null;
+  // What the Context field held when the modal opened. New tasks start from the template;
+  // existing tasks keep their own text (often empty) and are never given the template.
+  const [baseline] = useState(() => ({
+    context: task ? task.context ?? '' : CONTEXT_TEMPLATE,
+    updatedAt: task?.contextUpdatedAt ?? null,
+  }));
+  const [contextView, setContextView] = useState('write'); // 'write' | 'preview'
   const [form, setForm] = useState(() => ({
     title: task?.title ?? '',
     description: task?.description ?? '',
@@ -542,6 +551,9 @@ function TaskModal({ task, defaultAssignee, onSave, onDelete, onClose }) {
     status: task?.status ?? 'todo',
     assignee: task?.assignee ?? defaultAssignee ?? TEAM[0],
     dueDate: task?.dueDate ?? '',
+    context: baseline.context,
+    contextTool: task?.contextTool ?? '', // '' = not set; saved as null
+    contextUpdatedAt: baseline.updatedAt,
   }));
   const [error, setError] = useState('');
   const [confirmingDelete, setConfirmingDelete] = useState(false);
@@ -559,6 +571,17 @@ function TaskModal({ task, defaultAssignee, onSave, onDelete, onClose }) {
     if (field === 'title') setError('');
   };
 
+  // Editing Context stamps contextUpdatedAt right away; putting the text back to what it was
+  // when the modal opened restores the old timestamp. Nothing is saved until Save is pressed.
+  const updateContext = (event) => {
+    const value = event.target.value;
+    setForm((prev) => ({
+      ...prev,
+      context: value,
+      contextUpdatedAt: value === baseline.context ? baseline.updatedAt : new Date().toISOString(),
+    }));
+  };
+
   // Keep an unexpected existing assignee selectable instead of silently changing it.
   const assignees = TEAM.includes(form.assignee) ? TEAM : [form.assignee, ...TEAM];
 
@@ -574,6 +597,7 @@ function TaskModal({ task, defaultAssignee, onSave, onDelete, onClose }) {
       title,
       description: form.description.trim(),
       dueDate: form.dueDate || null,
+      contextTool: form.contextTool || null,
     });
   };
 
@@ -590,7 +614,7 @@ function TaskModal({ task, defaultAssignee, onSave, onDelete, onClose }) {
         aria-labelledby="task-modal-title"
         onSubmit={handleSubmit}
         noValidate
-        className="max-h-full w-full max-w-md overflow-y-auto rounded-3xl bg-surface-card p-6 shadow-xl"
+        className="max-h-full w-full max-w-xl overflow-y-auto rounded-3xl bg-surface-card p-6 shadow-xl"
       >
         <h2 id="task-modal-title" className="font-heading text-lg font-semibold text-text-primary">
           {isEdit ? 'Edit task' : 'New task'}
@@ -683,13 +707,98 @@ function TaskModal({ task, defaultAssignee, onSave, onDelete, onClose }) {
               />
             </div>
           </div>
+
+          {/* Context: a briefing for the next AI teammate (or future you), written in Markdown. */}
+          <div>
+            <div className="flex items-end justify-between gap-3">
+              <label htmlFor="task-context" className={LABEL}>Context</label>
+              <div role="group" aria-label="Context view" className="flex rounded-lg bg-due-neutral p-0.5">
+                {[
+                  ['write', 'Write'],
+                  ['preview', 'Preview'],
+                ].map(([id, label]) => (
+                  <button
+                    key={id}
+                    type="button"
+                    aria-pressed={contextView === id}
+                    onClick={() => setContextView(id)}
+                    className={`rounded-md px-3 py-1 text-xs font-semibold focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary ${
+                      contextView === id
+                        ? 'bg-white text-text-primary shadow-sm'
+                        : 'text-text-muted hover:text-text-primary'
+                    }`}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* Same fixed height in both views, so switching never moves the rest of the modal. */}
+            {contextView === 'write' ? (
+              <textarea
+                id="task-context"
+                value={form.context}
+                onChange={updateContext}
+                aria-describedby="task-context-hint"
+                className={`${FIELD} h-44 resize-none font-mono text-xs leading-5`}
+              />
+            ) : (
+              <div className="mt-1 h-44 overflow-y-auto rounded-xl border border-text-muted/30 bg-white px-3 py-2">
+                {form.context.trim() ? (
+                  <Markdown source={form.context} />
+                ) : (
+                  <p className="text-sm text-text-muted">Nothing to preview yet.</p>
+                )}
+              </div>
+            )}
+
+            <div className="mt-2 flex items-center justify-between gap-3">
+              <div className="flex items-center gap-2">
+                <label htmlFor="task-context-tool" className="text-xs font-medium text-text-muted">
+                  AI tool
+                </label>
+                <select
+                  id="task-context-tool"
+                  value={form.contextTool}
+                  onChange={update('contextTool')}
+                  className="rounded-lg border border-text-muted/30 bg-white px-2 py-1 text-xs text-text-primary focus:border-brand-primary focus:outline-none focus:ring-2 focus:ring-brand-primary/30"
+                >
+                  <option value="">Not set</option>
+                  {AI_TOOLS.map((tool) => (
+                    <option key={tool} value={tool}>{tool}</option>
+                  ))}
+                </select>
+              </div>
+
+              <p id="task-context-hint" className="text-right text-xs text-text-muted">
+                {!form.context.trim() ? (
+                  <button
+                    type="button"
+                    onClick={() => updateContext({ target: { value: CONTEXT_TEMPLATE } })}
+                    className="font-medium text-text-primary underline decoration-brand-primary decoration-2 underline-offset-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary"
+                  >
+                    Insert starter template
+                  </button>
+                ) : form.contextUpdatedAt ? (
+                  <span title={new Date(form.contextUpdatedAt).toLocaleString()}>
+                    last updated {formatRelative(form.contextUpdatedAt, now)}
+                  </span>
+                ) : (
+                  'Markdown supported'
+                )}
+              </p>
+            </div>
+          </div>
         </div>
 
+        {/* Sticky, so Save / Cancel / Delete stay in view even when the taller modal scrolls. */}
+        <div className="sticky bottom-0 -mx-6 -mb-6 mt-4 border-t border-text-muted/10 bg-surface-card px-6 pb-6 pt-4">
         {confirmingDelete ? (
           <div
             role="alertdialog"
             aria-label="Confirm delete"
-            className="mt-6 rounded-2xl bg-alert-surface p-4 ring-1 ring-brand-primary/20"
+            className="rounded-2xl bg-alert-surface p-4 ring-1 ring-brand-primary/20"
           >
             <p className="flex items-start gap-2 text-sm font-medium text-text-primary">
               <Icon paths={ALERT_ICON_PATHS} className="mt-0.5 h-4 w-4 shrink-0" />
@@ -710,7 +819,7 @@ function TaskModal({ task, defaultAssignee, onSave, onDelete, onClose }) {
             </div>
           </div>
         ) : (
-          <div className="mt-6 flex items-center justify-between gap-2">
+          <div className="flex items-center justify-between gap-2">
             {isEdit ? (
               <button
                 type="button"
@@ -736,6 +845,7 @@ function TaskModal({ task, defaultAssignee, onSave, onDelete, onClose }) {
             </div>
           </div>
         )}
+        </div>
       </form>
     </div>
   );
@@ -845,6 +955,7 @@ export default function App() {
           key={modal.task?.id ?? 'new'}
           task={modal.task}
           defaultAssignee={filter}
+          now={now}
           onSave={handleSave}
           onDelete={handleDelete}
           onClose={closeModal}

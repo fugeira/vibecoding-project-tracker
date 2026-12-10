@@ -39,6 +39,11 @@ export default {
           overdue: '#FEF2F8',
           neutral: '#E9E8F6',
         },
+        // Neutral lavender surface for validation errors and delete confirmation.
+        // Deliberately separate from the bug type colors.
+        alert: {
+          surface: '#EFEAF9', // bg-alert-surface
+        },
         // Aliases kept for the starter scaffold; same values as type-feature / type-bug.
         feature: '#526600',
         bug: '#4B223C',

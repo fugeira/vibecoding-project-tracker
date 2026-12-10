@@ -55,6 +55,12 @@ These are the colors the build milestones will reference. Once chosen, paste the
 | `due-overdue` | `#FEF2F8` | Past due |
 | `due-neutral` | `#E9E8F6` | Done (overrides date) |
 
+### Alerts (validation errors, delete confirmation)
+
+| Token | Hex | When used |
+|---|---|---|
+| `alert-surface` | `#EFEAF9` | Background of the empty-title message and the delete confirmation. Text on it is `text-primary` (`#1A1D14`, about 14:1), always with a warning icon. Kept separate from the `type-bug` colors so Bug stays purely a task type. |
+
 ## 3. Typography
 
 | Role | Font | Why |

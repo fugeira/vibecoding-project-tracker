@@ -209,8 +209,15 @@ const TYPE_ICON_PATHS = {
   ],
 };
 
-/** Decorative icon: the type is always also spelled out in text next to it. */
-function TypeIcon({ type, className = 'h-4 w-4' }) {
+// Lucide "triangle-alert", for validation errors and the delete confirmation.
+const ALERT_ICON_PATHS = [
+  'm21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3',
+  'M12 9v4',
+  'M12 17h.01',
+];
+
+/** Decorative SVG icon. The meaning is always also spelled out in text next to it. */
+function Icon({ paths, className = 'h-4 w-4' }) {
   return (
     <svg
       aria-hidden="true"
@@ -222,11 +229,15 @@ function TypeIcon({ type, className = 'h-4 w-4' }) {
       strokeLinejoin="round"
       className={className}
     >
-      {(TYPE_ICON_PATHS[type] ?? TYPE_ICON_PATHS.feature).map((d) => (
+      {paths.map((d) => (
         <path key={d} d={d} />
       ))}
     </svg>
   );
+}
+
+function TypeIcon({ type, className }) {
+  return <Icon paths={TYPE_ICON_PATHS[type] ?? TYPE_ICON_PATHS.feature} className={className} />;
 }
 
 function initials(name) {
@@ -338,7 +349,7 @@ function Column({ stage, tasks, onOpen }) {
 // ---------- Task modal (create + edit) ----------
 
 const FIELD =
-  'mt-1 w-full rounded-xl border border-text-muted/30 bg-white px-3 py-2 text-sm text-text-primary focus:border-brand-primary focus:outline-none focus:ring-2 focus:ring-brand-primary/30';
+  'mt-1 w-full rounded-xl border border-text-muted/30 bg-white px-3 py-2 text-sm text-text-primary focus:border-brand-primary focus:outline-none focus:ring-2 focus:ring-brand-primary/30 aria-[invalid=true]:border-text-primary';
 const LABEL = 'block text-sm font-medium text-text-primary';
 const BTN =
   'rounded-xl px-4 py-2 text-sm font-semibold focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary focus-visible:ring-offset-2';
@@ -424,7 +435,12 @@ function TaskModal({ task, onSave, onDelete, onClose }) {
               className={FIELD}
             />
             {error && (
-              <p id="task-title-error" role="alert" className="mt-1 text-sm text-type-bug">
+              <p
+                id="task-title-error"
+                role="alert"
+                className="mt-2 flex items-center gap-2 rounded-lg bg-alert-surface px-3 py-2 text-sm font-medium text-text-primary"
+              >
+                <Icon paths={ALERT_ICON_PATHS} className="h-4 w-4 shrink-0" />
                 {error}
               </p>
             )}
@@ -496,8 +512,13 @@ function TaskModal({ task, onSave, onDelete, onClose }) {
         </div>
 
         {confirmingDelete ? (
-          <div role="alertdialog" aria-label="Confirm delete" className="mt-6 rounded-2xl bg-type-bug-tint p-4">
-            <p className="text-sm font-medium text-type-bug">
+          <div
+            role="alertdialog"
+            aria-label="Confirm delete"
+            className="mt-6 rounded-2xl bg-alert-surface p-4 ring-1 ring-brand-primary/20"
+          >
+            <p className="flex items-start gap-2 text-sm font-medium text-text-primary">
+              <Icon paths={ALERT_ICON_PATHS} className="mt-0.5 h-4 w-4 shrink-0" />
               Delete this task? This action cannot be undone.
             </p>
             <div className="mt-3 flex justify-end gap-2">
@@ -509,7 +530,7 @@ function TaskModal({ task, onSave, onDelete, onClose }) {
               >
                 Keep task
               </button>
-              <button type="button" onClick={onDelete} className={`${BTN} bg-type-bug text-white`}>
+              <button type="button" onClick={onDelete} className={`${BTN} bg-text-primary text-white`}>
                 Delete
               </button>
             </div>
@@ -520,7 +541,7 @@ function TaskModal({ task, onSave, onDelete, onClose }) {
               <button
                 type="button"
                 onClick={() => setConfirmingDelete(true)}
-                className={`${BTN} text-type-bug hover:bg-type-bug-tint`}
+                className={`${BTN} text-text-muted hover:bg-alert-surface hover:text-text-primary`}
               >
                 Delete
               </button>

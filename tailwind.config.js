@@ -9,15 +9,20 @@ export default {
         sans: ['Inter', 'ui-sans-serif', 'system-ui', 'sans-serif'],
         mono: ['"JetBrains Mono"', 'ui-monospace', 'SFMono-Regular', 'monospace'],
       },
-      // 200 ms fade for toasts (DESIGN.md §7).
+      // 200 ms fade for toasts (DESIGN.md §7), and a gentle idle bob for the tomato while the timer runs.
       keyframes: {
         'fade-in': {
           from: { opacity: '0', transform: 'translateY(6px)' },
           to: { opacity: '1', transform: 'translateY(0)' },
         },
+        bob: {
+          '0%, 100%': { transform: 'translateY(0)' },
+          '50%': { transform: 'translateY(-2px)' },
+        },
       },
       animation: {
         'fade-in': 'fade-in 200ms ease-out',
+        bob: 'bob 2.4s ease-in-out infinite',
       },
       // "Tactile" depth from References/look-and-feel: a soft top highlight, a thin darker bottom
       // lip, and a diffuse drop shadow. Box-shadows take no layout space, so cards keep their height.
@@ -31,6 +36,13 @@ export default {
         'card-demo': 'inset 0 1px 0 rgba(255,255,255,0.55), 0 6px 0 0 #9BB91B, 0 16px 24px -12px rgba(110,140,10,0.5)',
         'card-report': 'inset 0 1px 0 rgba(255,255,255,0.55), 0 6px 0 0 #DD8FBC, 0 16px 24px -12px rgba(200,90,150,0.45)',
         'card-documentation': 'inset 0 1px 0 rgba(255,255,255,0.55), 0 6px 0 0 #C9C25A, 0 16px 24px -12px rgba(150,140,30,0.45)',
+        // M12 soft-clay surfaces: a bright top highlight (specular), a faint inner glow, and a long soft shadow.
+        clay: 'inset 0 1px 0 rgba(255,255,255,0.95), inset 0 -3px 8px rgba(154,84,235,0.06), 0 1px 0 rgba(26,29,20,0.04), 0 22px 34px -20px rgba(80,45,140,0.30)',
+        'clay-lift': 'inset 0 1px 0 rgba(255,255,255,0.95), 0 2px 0 rgba(26,29,20,0.06), 0 28px 40px -14px rgba(80,45,140,0.45)',
+        pill: 'inset 0 1px 0 rgba(255,255,255,0.9), 0 2px 0 0 rgba(93,96,84,0.14), 0 6px 10px -6px rgba(26,29,20,0.2)',
+        'pill-active': 'inset 0 1px 0 rgba(255,255,255,0.55), 0 2px 0 0 #6A2BB8, 0 6px 10px -6px rgba(106,43,184,0.5)',
+        bar: 'inset 0 1px 0 rgba(255,255,255,0.5), 0 1px 0 rgba(106,43,184,0.35)',
+        track: 'inset 0 1px 3px rgba(80,45,140,0.18)',
       },
       // Tokens mirror DESIGN.md §2 (Stitch palette). Keep both files in sync.
       colors: {
@@ -76,6 +88,11 @@ export default {
           // Stronger companions for the ring/icon (warning) and the solid chip (overdue).
           'warning-accent': '#8A5A00', // ring-due-warning-accent
           'overdue-accent': '#A3173A', // bg-due-overdue-accent
+        },
+        // Soft pink of the break-reminder strip (References/look-and-feel). Illustration use only.
+        clay: {
+          pink: '#FAD9EB',
+          'pink-ink': '#4B223C',
         },
         // Neutral lavender surface for validation errors and delete confirmation.
         // Deliberately separate from the bug type colors.

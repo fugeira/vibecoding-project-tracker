@@ -102,6 +102,14 @@ export function pruneEmptySections(markdown) {
 }
 
 /**
+ * "AI-Ready": the task has real Context to hand to an AI teammate. Context that is only blank
+ * template headings does not count, the same rule Copy Context uses when it leaves empty sections out.
+ */
+export function hasAiContext(task) {
+  return pruneEmptySections(text(task.context)) !== '';
+}
+
+/**
  * Builds the briefing for one task. Accepts a saved task or the modal's live form values:
  * '' and null both mean "not set", and sections with nothing in them are left out entirely.
  *

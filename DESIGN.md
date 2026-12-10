@@ -77,6 +77,18 @@ Colors from `References/look-and-feel/my_color_palette.html`. Each card has a ba
 | Report | `deliverable-report` `#F6BADB` | `deliverable-report-ink` `#4B223C` | about 8:1 |
 | Documentation | `deliverable-documentation` `#EFEA7B` | `deliverable-documentation-ink` `#343200` | about 10:1 |
 
+### Soft-clay surfaces (M12)
+
+| Token | Value | Where it shows up |
+|---|---|---|
+| `clay-pink` | `#FAD9EB` | The break-reminder strip in the Pomodoro card (70% over the card). Ink on it is `clay-pink-ink` `#4B223C`, about 10:1. Not a task or due-date color. |
+| `shadow-clay` | soft white top edge, faint inner glow, long diffuse shadow | Header cockpit cards (Pomodoro, Momentum) |
+| `shadow-clay-lift` | the same with a deeper shadow | A card being dragged |
+| `shadow-pill`, `shadow-pill-active` | bright top edge, thin bottom lip | Bubble buttons and toggles (Stop, Reset, Sound, filters, Focus/Break) |
+| `shadow-bar`, `shadow-track` | glossy fill, pressed-in groove | Momentum progress bars |
+
+The tomato in the Pomodoro icon uses illustration colors only: tomato red `#FF9BAA` to `#C42B49`, leaf green `#C3E83C` to `#7FA800`, ink `#4B223C`. The progress ring is `brand-primary` in Focus and leaf green in Break.
+
 ## 3. Typography
 
 | Role | Font | Why |
@@ -103,6 +115,9 @@ One short sentence per element. These set the tone for the build phase. The moda
 - **Empty states:** Light dashed containers with encouraging, low-friction copy that invites adding the next step.
 - **Drag affordance (if used):** Simple status controls and optional smooth drag-and-drop without crowding card surfaces.
 - **Deliverable Anchor cards:** Four colored cards pinned above the board, each with a number chip, a raised tile holding a clay icon, an eyebrow caption, a big title, a status dot (hollow when empty, filled when linked) and one URL field. The open-link arrow appears only for a real `http://` or `https://` address.
+- **Header cockpit (M12):** Two soft-clay cards beside the wordmark. Pomodoro: a raised tile with a clay tomato and a live clock hand and progress ring, a big clock, Start/Pause as the raised purple button, Stop and Reset as bubble buttons, a Focus 25m / Break 5m bubble toggle, and a pink break-reminder strip. Momentum: the overall percentage and one bubble bar per teammate; clicking a teammate shows only their tasks.
+- **Drag and drop (M12):** Cards lift on drag; the card left behind dims with a dashed outline, the column under the pointer glows, and a bubble line marks the landing slot. All of these are overlays or color changes, so nothing shifts. Moving a card between columns and the status dropdown in the modal do the same thing.
+- **Sound cues (M12):** Two synthesized sounds, a soft bubble pop (drop, hand-off, copy) and a three-note chime (a Pomodoro interval ends). Both are quiet, and the Sound On/Off bubble in the header mutes them and is remembered.
 - **Tactile depth:** Raised parts get a soft top highlight, a thin darker bottom lip and a diffuse shadow (`shadow-tile`, `shadow-lip-soft`, `shadow-lip-primary`, `shadow-card-*`). They are box-shadows, so they never change a card's height.
 - **Icons:** Outline icons (Lucide) with a soft 1.75 stroke, kept in `src/icons.jsx`. They are decorative, so the meaning is always also written as text. The four deliverable pictures are small clay icons sliced from `References/look-and-feel/clay_icons_style.png` into `src/assets/deliverables/`; the raw reference files stay out of git.
 

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { DELIVERABLES, isHttpUrl, normalizeUrl } from './deliverables.js';
-import { ARROW_UP_RIGHT_PATHS, DELIVERABLE_ICON_PATHS, Icon } from './icons.jsx';
+import { ARROW_UP_RIGHT_PATHS, CHEVRON_UP_PATHS, DELIVERABLE_ICON_PATHS, Icon } from './icons.jsx';
+import { PILL_BTN } from './ui.js';
 
 /**
  * Deliverable Anchor Board (M11): four pinned cards above the Kanban board, one per final
@@ -154,10 +155,16 @@ function DeliverableCard({ index, item, anchor, onChange }) {
   );
 }
 
-export default function Deliverables({ anchors, onChange }) {
+export default function Deliverables({ anchors, onChange, collapsed = false, onToggle }) {
+  const linkedCount = anchors.filter((anchor) => isHttpUrl(anchor.url ?? '')).length;
+
   return (
-    <section aria-labelledby="deliverables-title" className="mb-6">
-      <div className="mb-3 flex flex-col gap-1 sm:flex-row sm:items-end sm:justify-between sm:gap-4">
+    <section aria-labelledby="deliverables-title" className="mb-1">
+      <div
+        className={`flex flex-col gap-1 transition-[margin] duration-300 sm:flex-row sm:items-end sm:justify-between sm:gap-4 ${
+          collapsed ? 'mb-2' : 'mb-3'
+        }`}
+      >
         <div>
           <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-brand-deep">
             Stay outcome-led
@@ -166,23 +173,65 @@ export default function Deliverables({ anchors, onChange }) {
             Deliverable Anchor Board
           </h2>
         </div>
-        <p className="text-xs text-text-muted sm:text-right">
-          Four outcomes keeping every task pointed in the right direction.
-        </p>
+        <div className="flex items-center gap-3">
+          <p className="hidden text-xs text-text-muted lg:block">
+            Four outcomes keeping every task pointed in the right direction.
+          </p>
+          <span
+            data-linked-count
+            className="rounded-full bg-white px-2.5 py-1 font-mono text-[11px] font-medium text-text-primary shadow-pill ring-1 ring-black/5"
+          >
+            {linkedCount}/4 linked
+          </span>
+          <button
+            type="button"
+            data-banner-toggle
+            aria-expanded={!collapsed}
+            aria-controls="deliverables-body"
+            onClick={onToggle}
+            className={PILL_BTN}
+          >
+            <Icon
+              paths={CHEVRON_UP_PATHS}
+              className={`h-3.5 w-3.5 transition-transform duration-300 motion-reduce:transition-none ${
+                collapsed ? 'rotate-180' : ''
+              }`}
+              strokeWidth={2}
+            />
+            {collapsed ? 'Expand' : 'Collapse'}
+          </button>
+        </div>
       </div>
 
-      {/* 1 column on phones, 2 on tablets and split screens, 4 on wide screens (1024px and up). */}
-      <ul className="grid grid-cols-1 gap-4 pb-2 sm:grid-cols-2 lg:grid-cols-4">
-        {DELIVERABLES.map((item, index) => (
-          <DeliverableCard
-            key={item.id}
-            index={index}
-            item={item}
-            anchor={anchors.find((anchor) => anchor.id === item.id) ?? { id: item.id, label: item.label, url: null }}
-            onChange={onChange}
-          />
-        ))}
-      </ul>
+      {/* The body folds by animating its row height from 1fr to 0fr. While folded it is inert, so
+          Tab skips the hidden fields. The inner box has side and bottom padding so the cards'
+          soft shadows are not clipped, and negative margins cancel that padding. */}
+      <div
+        id="deliverables-body"
+        data-collapsed={collapsed ? 'true' : 'false'}
+        aria-hidden={collapsed ? 'true' : undefined}
+        inert={collapsed ? '' : undefined}
+        className={`grid transition-[grid-template-rows,opacity] duration-300 ease-out motion-reduce:transition-none ${
+          collapsed ? 'grid-rows-[0fr] opacity-0' : 'grid-rows-[1fr] opacity-100'
+        }`}
+      >
+        <div className="-mx-2 min-h-0 overflow-hidden">
+          <div className="px-2 pb-6">
+            {/* 1 column on phones, 2 on tablets and split screens, 4 on wide screens (1024px and up). */}
+            <ul className="grid grid-cols-1 gap-4 pb-2 sm:grid-cols-2 lg:grid-cols-4">
+              {DELIVERABLES.map((item, index) => (
+                <DeliverableCard
+                  key={item.id}
+                  index={index}
+                  item={item}
+                  anchor={anchors.find((anchor) => anchor.id === item.id) ?? { id: item.id, label: item.label, url: null }}
+                  onChange={onChange}
+                />
+              ))}
+            </ul>
+          </div>
+        </div>
+      </div>
     </section>
   );
 }

@@ -64,6 +64,38 @@ export const ALERT_ICON_PATHS = [
 // "+ Task" button (M5): plus
 export const PLUS_ICON_PATHS = ['M5 12h14', 'M12 5v14'];
 
+// M12 controls: play, pause, stop (square), reset (rotate-ccw), speaker on/off, collapse chevron,
+// break-reminder cup (coffee), and "bot" for the AI-Ready filter.
+export const PLAY_ICON_PATHS = ['M6 3 20 12 6 21 6 3z'];
+export const PAUSE_ICON_PATHS = ['M6 4h4v16H6z', 'M14 4h4v16h-4z'];
+export const STOP_ICON_PATHS = ['M6 6h12v12H6z'];
+export const RESET_ICON_PATHS = ['M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8', 'M3 3v5h5'];
+export const VOLUME_ON_ICON_PATHS = [
+  'M11 4.702a.705.705 0 0 0-1.203-.498L6.413 7.587A1.4 1.4 0 0 1 5.416 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.416a1.4 1.4 0 0 1 .997.413l3.383 3.384A.705.705 0 0 0 11 19.298z',
+  'M16 9a5 5 0 0 1 0 6',
+  'M19.364 18.364a9 9 0 0 0 0-12.728',
+];
+export const VOLUME_OFF_ICON_PATHS = [
+  'M11 4.702a.705.705 0 0 0-1.203-.498L6.413 7.587A1.4 1.4 0 0 1 5.416 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.416a1.4 1.4 0 0 1 .997.413l3.383 3.384A.705.705 0 0 0 11 19.298z',
+  'm22 9-6 6',
+  'm16 9 6 6',
+];
+export const CHEVRON_UP_PATHS = ['m18 15-6-6-6 6'];
+export const COFFEE_ICON_PATHS = [
+  'M10 2v2',
+  'M14 2v2',
+  'M16 8a1 1 0 0 1 1 1v8a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4V9a1 1 0 0 1 1-1h14a4 4 0 1 1 0 8h-1',
+  'M6 2v2',
+];
+export const BOT_ICON_PATHS = [
+  'M12 8V4H8',
+  'M6 8h12a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2z',
+  'M2 14h2',
+  'M20 14h2',
+  'M15 13v2',
+  'M9 13v2',
+];
+
 // Deliverable cards (M11): open-link arrow, and a line-icon stand-in for each deliverable that
 // shows if its clay picture in src/assets/deliverables is missing or fails to load.
 export const ARROW_UP_RIGHT_PATHS = ['M7 7h10v10', 'M7 17 17 7'];

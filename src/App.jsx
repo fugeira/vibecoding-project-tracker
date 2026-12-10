@@ -1,12 +1,26 @@
-import { useState, useEffect } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { getDueInfo } from './dueState.js';
-import { AI_TOOLS, CONTEXT_TEMPLATE, buildContextBriefing, formatRelative } from './context.js';
+import {
+  AI_TOOLS,
+  CONTEXT_TEMPLATE,
+  buildContextBriefing,
+  formatRelative,
+  hasAiContext,
+} from './context.js';
 import { copyText } from './clipboard.js';
 import Markdown from './Markdown.jsx';
 import Deliverables from './Deliverables.jsx';
+import Pomodoro from './Pomodoro.jsx';
+import Momentum from './Momentum.jsx';
+import { Avatar } from './Avatar.jsx';
+import { BTN, PILL_BTN, PILL_ON, PRIMARY_BTN } from './ui.js';
+import { useLocalStorage } from './useLocalStorage.js';
 import { toAnchors } from './deliverables.js';
+import { insertionIndex, moveTask } from './dragdrop.js';
+import { sound } from './sound.js';
 import {
   ALERT_ICON_PATHS,
+  BOT_ICON_PATHS,
   CHEVRON_DOWN_PATHS,
   COPY_ICON_PATHS,
   DUE_ICON_PATHS,
@@ -14,6 +28,8 @@ import {
   IconTile,
   PLUS_ICON_PATHS,
   TypeIcon,
+  VOLUME_OFF_ICON_PATHS,
+  VOLUME_ON_ICON_PATHS,
 } from './icons.jsx';
 
 /**
@@ -29,6 +45,9 @@ import {
  *   - M10 copy-prompt   : done here (Copy Context on cards and in the modal; briefing in src/context.js).
  *   - M11 project-deliverables : done here (Deliverables banner in src/Deliverables.jsx; links in
  *                                localStorage 'vibetracker.deliverables'). Icons live in src/icons.jsx.
+ *   - M12 secret-sauce  : done here (header cockpit: Pomodoro in src/Pomodoro.jsx and Momentum in
+ *                                src/Momentum.jsx; drag and drop; AI-Ready filter; collapsible banner;
+ *                                sound cues in src/sound.js, 'vibetracker.sound').
  */
 
 /**
@@ -143,33 +162,6 @@ function buildSeedTasks() {
 
 const SEED_TASKS = buildSeedTasks();
 
-/**
- * A tiny localStorage hook — survives reloads, no library needed.
- *
- * Usage:
- *   const [tasks, setTasks] = useLocalStorage('vibetracker.tasks', []);
- */
-export function useLocalStorage(key, initialValue) {
-  const [value, setValue] = useState(() => {
-    try {
-      const raw = window.localStorage.getItem(key);
-      return raw != null ? JSON.parse(raw) : initialValue;
-    } catch {
-      return initialValue;
-    }
-  });
-
-  useEffect(() => {
-    try {
-      window.localStorage.setItem(key, JSON.stringify(value));
-    } catch {
-      /* quota or private-mode error — silently ignore for hackathon */
-    }
-  }, [key, value]);
-
-  return [value, setValue];
-}
-
 // ---------- Presentation ----------
 
 // One source of truth for how a task type looks, used by the card and the modal.
@@ -193,71 +185,6 @@ const TYPE_STYLES = {
       'peer-checked:bg-type-bug-tint peer-checked:text-type-bug peer-checked:ring-2 peer-checked:ring-type-bug-accent',
   },
 };
-
-// ---------- Team avatars ----------
-
-// Team member -> avatar file in src/assets/avatars/ (160px copies of the originals in
-// References/Avatars: My_Avatar, Claude, Gemini, Figma_Make). Add a file here to give a
-// teammate a picture; anyone without one gets an initials circle.
-const AVATAR_FILES = {
-  'Julia': 'julia.jpg',
-  'Claude Code': 'claude-code.jpg',
-  'Gemini': 'gemini.jpg',
-  'Figma Make': 'figma-make.jpg',
-};
-
-// Vite bundles whatever exists. A missing file just yields no entry, so the fallback shows.
-const AVATAR_MODULES = import.meta.glob('./assets/avatars/*.jpg', {
-  eager: true,
-  import: 'default',
-});
-
-function avatarSrc(name) {
-  const file = AVATAR_FILES[name];
-  return file ? AVATAR_MODULES[`./assets/avatars/${file}`] ?? null : null;
-}
-
-function initials(name) {
-  return name
-    .split(' ')
-    .map((part) => part[0])
-    .join('')
-    .slice(0, 2)
-    .toUpperCase();
-}
-
-// Full class strings so Tailwind can see them.
-const AVATAR_SIZES = {
-  sm: 'h-6 w-6 text-[10px]',
-  md: 'h-8 w-8 text-xs',
-  lg: 'h-9 w-9 text-xs',
-};
-
-/** Round avatar. Falls back to on-palette initials if there is no image or it fails to load. */
-function Avatar({ name, size = 'md' }) {
-  const src = avatarSrc(name);
-  const [failedSrc, setFailedSrc] = useState(null);
-  const showImage = src && failedSrc !== src;
-
-  return (
-    <span
-      aria-hidden="true"
-      className={`flex shrink-0 items-center justify-center overflow-hidden rounded-full bg-due-neutral font-mono font-medium text-text-primary ring-1 ring-black/5 ${AVATAR_SIZES[size]}`}
-    >
-      {showImage ? (
-        <img
-          src={src}
-          alt=""
-          draggable={false}
-          onError={() => setFailedSrc(src)}
-          className="h-full w-full object-cover"
-        />
-      ) : (
-        initials(name)
-      )}
-    </span>
-  );
-}
 
 /**
  * Owner badge on a card: avatar + name, and a "Hand off to…" dropdown.
@@ -296,10 +223,14 @@ function OwnerControl({ task, highlighted, onHandoff }) {
   );
 }
 
-/** Team strip above the board: who has how many active tasks, and filter-by-teammate. */
-function TeamStrip({ tasks, filter, onFilter }) {
+/**
+ * Team strip above the board: who has how many active tasks, filter-by-teammate, and the
+ * "AI-Ready" bubble that shows only tasks whose Context is ready to hand to an AI teammate.
+ */
+function TeamStrip({ tasks, filter, onFilter, aiReady, onToggleAiReady }) {
   const activeCount = (name) =>
     tasks.filter((task) => task.assignee === name && task.status !== 'done').length;
+  const readyCount = tasks.filter(hasAiContext).length;
   const chip = (selected) =>
     `flex items-center gap-2 rounded-2xl px-3 py-2 text-left transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary ${
       selected ? 'bg-brand-primary/10 ring-2 ring-brand-primary' : 'bg-white/70 ring-1 ring-black/5 hover:bg-white'
@@ -334,6 +265,21 @@ function TeamStrip({ tasks, filter, onFilter }) {
           </span>
         </button>
       ))}
+
+      <button
+        type="button"
+        data-filter="ai-ready"
+        aria-pressed={aiReady}
+        title="Show only tasks with Context ready to hand to an AI teammate"
+        onClick={onToggleAiReady}
+        className={`${PILL_BTN} ml-auto !py-2 ${aiReady ? PILL_ON : ''}`}
+      >
+        <Icon paths={BOT_ICON_PATHS} className="h-4 w-4" strokeWidth={2} />
+        AI-Ready
+        <span className="rounded-full bg-due-neutral px-1.5 py-0.5 font-mono text-[11px] text-text-primary">
+          {readyCount}
+        </span>
+      </button>
     </section>
   );
 }
@@ -378,11 +324,32 @@ function DueChip({ info }) {
   );
 }
 
-function TaskCard({ task, onOpen, highlighted, onHandoff, onCopy, now }) {
+function TaskCard({ task, onOpen, highlighted, onHandoff, onCopy, now, isDragging, onDragStart, onDragEnd }) {
   const type = TYPE_STYLES[task.type] ?? TYPE_STYLES.feature;
 
   return (
-    <li className="relative cursor-pointer overflow-hidden rounded-2xl bg-surface-card py-3 pl-4 pr-3 shadow-sm ring-1 ring-black/5 transition-shadow hover:shadow-md focus-within:ring-2 focus-within:ring-brand-primary">
+    <li
+      draggable
+      data-task-id={task.id}
+      onDragStart={(event) => {
+        event.dataTransfer.effectAllowed = 'move';
+        event.dataTransfer.setData('text/plain', task.id);
+        // Show a lifted, slightly tilted copy of the card under the pointer instead of the flat default.
+        const card = event.currentTarget;
+        const rect = card.getBoundingClientRect();
+        const lifted = card.cloneNode(true);
+        lifted.style.cssText = `position:fixed;top:-2000px;left:-2000px;width:${rect.width}px;`;
+        lifted.classList.add(...LIFTED.split(' '));
+        document.body.appendChild(lifted);
+        event.dataTransfer.setDragImage(lifted, event.clientX - rect.left, event.clientY - rect.top);
+        setTimeout(() => lifted.remove(), 0);
+        onDragStart(task.id);
+      }}
+      onDragEnd={onDragEnd}
+      className={`relative cursor-grab overflow-hidden rounded-2xl bg-surface-card py-3 pl-4 pr-3 shadow-sm ring-1 ring-black/5 transition-[box-shadow,opacity] hover:shadow-md focus-within:ring-2 focus-within:ring-brand-primary ${
+        isDragging ? 'opacity-40 shadow-none outline outline-2 outline-dashed outline-brand-primary/50' : ''
+      }`}
+    >
       <span aria-hidden="true" className={`absolute inset-y-0 left-0 w-1.5 ${type.stripe}`} />
 
       {/* Type label on the left, type icon in the top-right corner. */}
@@ -438,11 +405,69 @@ function TaskCard({ task, onOpen, highlighted, onHandoff, onCopy, now }) {
   );
 }
 
-function Column({ stage, tasks, onOpen, notice, onHandoff, onCopy, now }) {
+// Extra classes for the lifted copy of a card shown under the pointer while dragging.
+const LIFTED = 'rotate-2 scale-[1.03] ring-2 ring-brand-primary/50';
+
+function Column({ stage, tasks, onOpen, notice, onHandoff, onCopy, now, dragId, onDragStart, onDragEnd, onMove }) {
+  const listRef = useRef(null);
+  // While a card is held over this column: which card it would land in front of, and where to draw the marker.
+  const [over, setOver] = useState(null); // { beforeId: string | null, top: number }
+
+  // Works out the slot under the pointer from the cards' positions (ignoring the card being dragged).
+  const slotAt = (clientY) => {
+    const list = listRef.current;
+    if (!list) return { beforeId: null, top: 0 };
+    const cards = [...list.querySelectorAll(':scope > li[data-task-id]')].filter(
+      (card) => card.dataset.taskId !== dragId
+    );
+    const middles = cards.map((card) => {
+      const rect = card.getBoundingClientRect();
+      return rect.top + rect.height / 2;
+    });
+    const before = cards[insertionIndex(middles, clientY)] ?? null;
+    const listTop = list.getBoundingClientRect().top;
+    let top = 0;
+    if (before) top = before.getBoundingClientRect().top - listTop - 6;
+    else if (cards.length) top = cards[cards.length - 1].getBoundingClientRect().bottom - listTop + 6;
+    return { beforeId: before ? before.dataset.taskId : null, top };
+  };
+
+  const handleDragOver = (event) => {
+    if (!dragId) return;
+    event.preventDefault();
+    event.dataTransfer.dropEffect = 'move';
+    const slot = slotAt(event.clientY);
+    setOver((prev) =>
+      prev && prev.beforeId === slot.beforeId && Math.abs(prev.top - slot.top) < 1 ? prev : slot
+    );
+  };
+
+  const handleDrop = (event) => {
+    if (!dragId) return;
+    event.preventDefault();
+    const slot = over ?? slotAt(event.clientY);
+    const id = event.dataTransfer.getData('text/plain') || dragId;
+    setOver(null);
+    onMove(id, stage.id, slot.beforeId);
+  };
+
+  const dragging = dragId !== null;
   return (
     <section
       aria-labelledby={`col-${stage.id}`}
-      className="flex min-w-0 flex-col rounded-3xl bg-white/60 p-3 ring-1 ring-brand-primary/10"
+      data-column={stage.id}
+      onDragOver={handleDragOver}
+      onDragLeave={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget)) setOver(null);
+      }}
+      onDrop={handleDrop}
+      className={`flex min-w-0 flex-col rounded-3xl p-3 ring-1 transition-[background-color,box-shadow] duration-200 ${
+        over
+          ? 'bg-brand-primary/10 ring-2 ring-brand-primary/50 shadow-[0_0_0_6px_rgba(154,84,235,0.10)]'
+          : dragging
+            ? 'bg-white/60 ring-brand-primary/30'
+            : 'bg-white/60 ring-brand-primary/10'
+      }`}
     >
       <header className="mb-3 flex items-center justify-between px-1">
         <h2
@@ -457,23 +482,41 @@ function Column({ stage, tasks, onOpen, notice, onHandoff, onCopy, now }) {
       </header>
 
       {tasks.length === 0 ? (
-        <p className="rounded-2xl border border-dashed border-text-muted/40 px-3 py-6 text-center text-sm text-text-muted">
+        <p
+          className={`rounded-2xl border border-dashed px-3 py-6 text-center text-sm text-text-muted ${
+            over ? 'border-brand-primary/60 bg-white/60' : 'border-text-muted/40'
+          }`}
+        >
           Nothing here yet — ready for the next step.
         </p>
       ) : (
-        <ul className="flex flex-col gap-3">
-          {tasks.map((task) => (
-            <TaskCard
-              key={task.id}
-              task={task}
-              onOpen={onOpen}
-              highlighted={notice?.taskId === task.id}
-              onHandoff={onHandoff}
-              onCopy={onCopy}
-              now={now}
+        <div className="relative">
+          <ul ref={listRef} className="flex flex-col gap-3">
+            {tasks.map((task) => (
+              <TaskCard
+                key={task.id}
+                task={task}
+                onOpen={onOpen}
+                highlighted={notice?.taskId === task.id}
+                onHandoff={onHandoff}
+                onCopy={onCopy}
+                now={now}
+                isDragging={dragId === task.id}
+                onDragStart={onDragStart}
+                onDragEnd={onDragEnd}
+              />
+            ))}
+          </ul>
+          {/* Soft glowing bubble line showing where the card will land. It floats, so nothing shifts. */}
+          {over && (
+            <span
+              aria-hidden="true"
+              data-drop-marker
+              className="pointer-events-none absolute inset-x-1 z-10 h-1.5 rounded-full bg-brand-primary shadow-[0_0_12px_rgba(154,84,235,0.65)]"
+              style={{ top: over.top }}
             />
-          ))}
-        </ul>
+          )}
+        </div>
       )}
     </section>
   );
@@ -484,11 +527,6 @@ function Column({ stage, tasks, onOpen, notice, onHandoff, onCopy, now }) {
 const FIELD =
   'mt-1 w-full rounded-xl border border-text-muted/30 bg-white px-3 py-2 text-sm text-text-primary focus:border-brand-primary focus:outline-none focus:ring-2 focus:ring-brand-primary/30 aria-[invalid=true]:border-text-primary';
 const LABEL = 'block text-sm font-medium text-text-primary';
-const BTN =
-  'rounded-xl px-4 py-2 text-sm font-semibold focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary focus-visible:ring-offset-2';
-// Raised purple button (References/look-and-feel): soft gradient, darker bottom lip, presses down.
-// White text stays above 4.5:1 because the gradient ends in the deeper purple.
-const PRIMARY_BTN = `${BTN} rounded-2xl bg-gradient-to-b from-brand-primary to-deliverable-presentation-deep text-white shadow-lip-primary transition hover:brightness-105 active:translate-y-0.5 active:shadow-none`;
 
 /**
  * `task` is the task being edited, or null to create a new one.
@@ -853,6 +891,12 @@ export default function App() {
   const [notice, setNotice] = useState(null); // { taskId, name, key }
   // Result of the last Copy Context click, shown as a toast.
   const [copyToast, setCopyToast] = useState(null); // { key, ok }
+  // M12: "AI-Ready" filter, sound on/off, folded banner, and the card being dragged (if any).
+  const [aiReady, setAiReady] = useState(false);
+  const [soundOn, setSoundOn] = useLocalStorage('vibetracker.sound', true);
+  const [bannerCollapsed, setBannerCollapsed] = useLocalStorage('vibetracker.bannerCollapsed', false);
+  const [dragId, setDragId] = useState(null);
+  const cue = (name) => sound.play(name, soundOn !== false);
   // Deliverable Anchor Board links (M11). Saved on every keystroke; always exactly four, in order.
   const [storedAnchors, setStoredAnchors] = useLocalStorage('vibetracker.deliverables', toAnchors(null));
   const anchors = toAnchors(storedAnchors);
@@ -875,7 +919,43 @@ export default function App() {
     return () => clearTimeout(timer);
   }, [copyToast]);
 
+  // Browsers only allow sound after the person has interacted, so unlock it on the first click or key.
+  useEffect(() => {
+    const unlock = () => sound.unlock();
+    window.addEventListener('pointerdown', unlock, { once: true });
+    window.addEventListener('keydown', unlock, { once: true });
+    return () => {
+      window.removeEventListener('pointerdown', unlock);
+      window.removeEventListener('keydown', unlock);
+    };
+  }, []);
+
+  // A drag always ends the same way: forget the card, even if it was dropped outside the board or the
+  // card's element was replaced when it changed column.
+  useEffect(() => {
+    const clear = () => setDragId(null);
+    window.addEventListener('dragend', clear);
+    window.addEventListener('drop', clear);
+    return () => {
+      window.removeEventListener('dragend', clear);
+      window.removeEventListener('drop', clear);
+    };
+  }, []);
+
   const closeModal = () => setModal(null);
+
+  const handleDragStart = (id) => setTimeout(() => setDragId(id), 0);
+  const handleDragEnd = () => setDragId(null);
+
+  // Drop: change column and/or order, save at once (useLocalStorage writes on every change).
+  // Due chips and Momentum are computed from the tasks, so they update by themselves.
+  const handleMove = (id, status, beforeId) => {
+    setDragId(null);
+    const next = moveTask(tasks, id, status, beforeId);
+    if (next === tasks) return; // dropped where it already was
+    setTasks(next);
+    cue('pop');
+  };
 
   const announceHandoff = (taskId, name) => setNotice({ taskId, name, key: Date.now() });
 
@@ -883,6 +963,7 @@ export default function App() {
   const handleCopy = async (briefing) => {
     const ok = await copyText(briefing);
     setCopyToast({ key: Date.now(), ok });
+    if (ok) cue('pop');
   };
 
   // Quick hand-off from a card's owner dropdown. Saved to localStorage right away.
@@ -890,6 +971,7 @@ export default function App() {
     if (!TEAM.includes(name) || name === task.assignee) return;
     setTasks((prev) => prev.map((t) => (t.id === task.id ? { ...t, assignee: name } : t)));
     announceHandoff(task.id, name);
+    cue('pop');
   };
 
   const handleSave = (fields) => {
@@ -898,7 +980,10 @@ export default function App() {
       setTasks((prev) =>
         prev.map((t) => (t.id === modal.task.id ? { ...t, ...fields } : t))
       );
-      if (fields.assignee !== modal.task.assignee) announceHandoff(modal.task.id, fields.assignee);
+      if (fields.assignee !== modal.task.assignee) {
+        announceHandoff(modal.task.id, fields.assignee);
+        cue('pop');
+      }
     } else {
       setTasks((prev) => [...prev, createTask(fields)]);
     }
@@ -912,33 +997,74 @@ export default function App() {
 
   return (
     <div className="min-h-screen p-6">
-      <header className="mb-6 flex items-end justify-between">
-        <div>
-          <h1 className="font-heading text-2xl font-semibold text-brand-primary">
-            VibeFlow
-            <span aria-hidden="true" className="ml-0.5 inline-block h-2 w-2 rounded-full bg-brand-accent" />
-          </h1>
-          <p className="text-sm text-text-muted">
-            A calm, tactile Kanban tracker for vibecoders.
-          </p>
-        </div>
-        <button
-          type="button"
-          onClick={() => setModal({ task: null })}
-          aria-label="+ Task"
-          className={`${PRIMARY_BTN} inline-flex items-center gap-2`}
-        >
-          <span aria-hidden="true" className="grid h-5 w-5 place-items-center rounded-full bg-white text-brand-deep">
-            <Icon paths={PLUS_ICON_PATHS} className="h-3 w-3" strokeWidth={2.5} />
-          </span>
-          Task
-        </button>
-      </header>
+      {/* Header cockpit: wordmark and buttons, the Pomodoro timer, and project momentum. */}
+      <div className="mb-6 grid items-stretch gap-4 lg:grid-cols-2 xl:grid-cols-[minmax(230px,0.7fr)_minmax(0,1.3fr)_minmax(0,1fr)]">
+        <header className="flex flex-col justify-start gap-5 lg:col-span-2 xl:col-span-1">
+          <div>
+            <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-brand-deep">
+              Project workspace
+            </p>
+            <h1 className="font-heading text-3xl font-semibold text-brand-primary">
+              VibeFlow
+              <span aria-hidden="true" className="ml-0.5 inline-block h-2 w-2 rounded-full bg-brand-accent" />
+            </h1>
+            <p className="mt-1 text-sm text-text-muted">
+              A calm, tactile Kanban tracker for vibecoders.
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-3">
+            <button
+              type="button"
+              onClick={() => setModal({ task: null })}
+              aria-label="+ Task"
+              className={`${PRIMARY_BTN} inline-flex items-center gap-2`}
+            >
+              <span aria-hidden="true" className="grid h-5 w-5 place-items-center rounded-full bg-white text-brand-deep">
+                <Icon paths={PLUS_ICON_PATHS} className="h-3 w-3" strokeWidth={2.5} />
+              </span>
+              Task
+            </button>
+            <button
+              type="button"
+              data-sound-toggle
+              aria-pressed={soundOn !== false}
+              onClick={() => {
+                const next = soundOn === false;
+                setSoundOn(next);
+                sound.unlock();
+                sound.play('pop', next); // a small confirmation when turning sound on
+              }}
+              className={`${PILL_BTN} !py-2 ${soundOn !== false ? PILL_ON : ''}`}
+            >
+              <Icon
+                paths={soundOn !== false ? VOLUME_ON_ICON_PATHS : VOLUME_OFF_ICON_PATHS}
+                className="h-4 w-4"
+                strokeWidth={2}
+              />
+              Sound {soundOn !== false ? 'On' : 'Off'}
+            </button>
+          </div>
+        </header>
 
-      {/* Pinned above the board: the four final deliverables, one link each. */}
-      <Deliverables anchors={anchors} onChange={updateAnchor} />
+        <Pomodoro tasks={tasks} soundOn={soundOn !== false} />
+        <Momentum tasks={tasks} team={TEAM} filter={filter} onFilter={setFilter} />
+      </div>
 
-      <TeamStrip tasks={tasks} filter={filter} onFilter={setFilter} />
+      {/* Pinned above the board: the four final deliverables, one link each. Folds away to give the board room. */}
+      <Deliverables
+        anchors={anchors}
+        onChange={updateAnchor}
+        collapsed={bannerCollapsed === true}
+        onToggle={() => setBannerCollapsed(bannerCollapsed !== true)}
+      />
+
+      <TeamStrip
+        tasks={tasks}
+        filter={filter}
+        onFilter={setFilter}
+        aiReady={aiReady}
+        onToggleAiReady={() => setAiReady((on) => !on)}
+      />
 
       <main className="grid min-w-[960px] grid-cols-4 items-start gap-4">
         {STAGES.map((stage) => (
@@ -946,13 +1072,20 @@ export default function App() {
             key={stage.id}
             stage={stage}
             tasks={tasks.filter(
-              (task) => task.status === stage.id && (filter === null || task.assignee === filter)
+              (task) =>
+                task.status === stage.id &&
+                (filter === null || task.assignee === filter) &&
+                (!aiReady || hasAiContext(task))
             )}
             onOpen={(task) => setModal({ task })}
             notice={notice}
             onHandoff={handleHandoff}
             onCopy={handleCopy}
             now={now}
+            dragId={dragId}
+            onDragStart={handleDragStart}
+            onDragEnd={handleDragEnd}
+            onMove={handleMove}
           />
         ))}
       </main>

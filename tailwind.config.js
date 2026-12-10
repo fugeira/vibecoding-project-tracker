@@ -3,10 +3,39 @@ export default {
   content: ['./index.html', './src/**/*.{js,jsx}'],
   theme: {
     extend: {
+      // Tokens mirror DESIGN.md §2 (Stitch palette). Keep both files in sync.
       colors: {
-        // Tweak in M6 (tag-style) and M8 (due-tint)
-        feature: '#10B981', // emerald
-        bug: '#DC2626',     // crimson
+        brand: {
+          primary: '#9A54EB', // bg-brand-primary, text-brand-primary
+          accent: '#C3E83C',
+        },
+        surface: {
+          page: '#F7F4FE',    // bg-surface-page
+          card: '#FFFFFF',
+        },
+        text: {
+          primary: '#1A1D14', // text-text-primary
+          muted: '#5D6054',
+        },
+        type: {
+          // feature: green family
+          feature: '#526600',        // bg-type-feature
+          'feature-accent': '#C3E83C',
+          'feature-tint': '#F2FAD8',
+          // bug: pink family
+          bug: '#4B223C',            // bg-type-bug
+          'bug-accent': '#F6BADB',
+          'bug-tint': '#FEF2F8',
+        },
+        due: {
+          safe: '#F2FAD8',    // bg-due-safe
+          warning: '#FCFBE2',
+          overdue: '#FEF2F8',
+          neutral: '#E9E8F6',
+        },
+        // Aliases kept for the starter scaffold; same values as type-feature / type-bug.
+        feature: '#526600',
+        bug: '#4B223C',
       },
     },
   },

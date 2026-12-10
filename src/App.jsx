@@ -114,48 +114,182 @@ function createTask(fields) {
   };
 }
 
-// Shown only on first load, when localStorage has no saved tasks.
+// ISO timestamp from a few hours ago, so seeded Context shows a believable "last updated" hint.
+function hoursAgo(hours) {
+  return new Date(Date.now() - hours * 60 * 60 * 1000).toISOString();
+}
+
+// Demo board, shown only on first load, when localStorage has no saved tasks (pitch-ready, M13).
+// 12 tasks: 3 per column and 3 per teammate, a mix of features and bugs, and every due state
+// (calm, due today, overdue, done). Two tasks carry a full Markdown Context for the live Copy Context demo.
 function buildSeedTasks() {
   return [
+    // ---------- To Do ----------
     createTask({
-      id: 'seed-1',
-      title: 'Draft the Copy as Prompt Context template',
-      description: 'Decide which task fields go into the Markdown block and in what order.',
+      id: 'demo-1',
+      title: 'Rehearse the 5-minute pitch',
+      description: 'Run it twice with the timer on. Cut anything that takes longer than 40 seconds.',
       type: 'feature',
       status: 'todo',
-      assignee: 'Gemini',
-      dueDate: daysFromToday(5),
+      assignee: 'Julia',
+      dueDate: daysFromToday(1),
       createdDate: daysFromToday(-2),
     }),
     createTask({
-      id: 'seed-2',
-      title: 'Card titles clip in narrow columns',
-      description: 'Long titles overflow the card. Clamp to two lines and check at 1280px wide.',
+      id: 'demo-2',
+      title: 'Export the clay icon set for slides',
+      description: 'Four deliverable icons plus the tomato, as transparent PNGs at 2x.',
+      type: 'feature',
+      status: 'todo',
+      assignee: 'Figma Make',
+      dueDate: daysFromToday(3),
+      createdDate: daysFromToday(-1),
+    }),
+    createTask({
+      id: 'demo-3',
+      title: 'Write the README quick start',
+      description: 'Install, run, and where to click first. Keep it under 20 lines.',
+      type: 'feature',
+      status: 'todo',
+      assignee: 'Gemini',
+      dueDate: daysFromToday(2),
+      createdDate: daysFromToday(-1),
+    }),
+
+    // ---------- In Progress ----------
+    createTask({
+      id: 'demo-4',
+      title: 'Drop marker flickers over empty columns',
+      description: 'The bubble line shows for a split second, then disappears. Column glow is fine.',
       type: 'bug',
       status: 'in-progress',
       assignee: 'Claude Code',
       dueDate: daysFromToday(0),
-      createdDate: daysFromToday(-1),
+      createdDate: daysFromToday(-2),
+      contextTool: 'Claude',
+      contextUpdatedAt: hoursAgo(2),
+      context: `## Background
+Dragging a card over an **empty column** shows the drop marker for a split second, then it vanishes. The column glow is fine; only the bubble line misbehaves. Seen in Chrome at 1280px wide.
+
+## Constraints
+- Keep the native HTML5 drag events, no new libraries
+- The marker must never change layout: it floats over the cards
+- Kanban cards stay exactly 239px tall
+
+## Tried so far
+1. Moved the marker out of the list into a \`relative\` wrapper
+2. Only update state when the slot actually changes
+
+## Pick up
+Start in \`Column\` in \`src/App.jsx\`: look at \`handleDragOver\` and \`slotAt\`. Check what \`slotAt\` returns when the list is empty, then add a case for it to the tests for \`src/dragdrop.js\`.
+`,
     }),
     createTask({
-      id: 'seed-3',
-      title: 'Soft-clay card references',
-      description: 'Collect rounded card and shadow references for the Figma Make pass.',
+      id: 'demo-5',
+      title: 'Polish the Pomodoro break reminders',
+      description: 'Friendlier wording for the strip, and a calmer chime volume.',
+      type: 'feature',
+      status: 'in-progress',
+      assignee: 'Julia',
+      dueDate: daysFromToday(2),
+      createdDate: daysFromToday(-3),
+    }),
+    createTask({
+      id: 'demo-6',
+      title: 'Demo script runs 40 seconds over',
+      description: 'The Copy Context section drags. Trim the intro and skip the second hand-off.',
+      type: 'bug',
+      status: 'in-progress',
+      assignee: 'Gemini',
+      dueDate: daysFromToday(-1),
+      createdDate: daysFromToday(-4),
+      contextTool: 'Other',
+      contextUpdatedAt: hoursAgo(5),
+      context: 'Timed run: intro 55s, board tour 1m10s, Copy Context 1m40s. Target is 5 minutes total.',
+    }),
+
+    // ---------- Review ----------
+    createTask({
+      id: 'demo-7',
+      title: 'Tighten the Copy Context wording',
+      description: 'Plainer headings and a clearer order, so an AI teammate can pick the work up cold.',
       type: 'feature',
       status: 'review',
-      assignee: 'Figma Make',
-      dueDate: daysFromToday(-2),
-      createdDate: daysFromToday(-4),
+      assignee: 'Gemini',
+      dueDate: daysFromToday(1),
+      createdDate: daysFromToday(-3),
+      contextTool: 'Other',
+      contextUpdatedAt: hoursAgo(1),
+      context: `## Background
+Copy Context builds a Markdown briefing to paste into an AI chat. Reviewers asked for plainer wording and a clearer order.
+
+## Constraints
+- Leave out empty sections, so there are no blank headers
+- Metadata first: type, status, assignee, due date, AI tool
+- Keep the person's own Context text exactly as written
+
+## Tried so far
+- Moved **Description** above **Context**
+- Pasted the result into Claude and into Gemini; both continued the work correctly
+
+## Pick up
+Read one real briefing aloud as if you were the AI teammate. Does it say what to do next? If not, tighten the **Pick up** line.
+`,
     }),
     createTask({
-      id: 'seed-4',
-      title: 'Finalize PRD and design tokens',
-      description: 'PRD reviewed, palette and fonts locked in DESIGN.md and Tailwind.',
+      id: 'demo-8',
+      title: 'Contrast pass on the due-date chips',
+      description: 'Check calm, due today and overdue chips against the card background.',
+      type: 'bug',
+      status: 'review',
+      assignee: 'Figma Make',
+      dueDate: daysFromToday(2),
+      createdDate: daysFromToday(-2),
+    }),
+    createTask({
+      id: 'demo-9',
+      title: 'Check the banner on a tablet width',
+      description: 'Deliverable cards should reflow to two columns without the icon touching the title.',
+      type: 'bug',
+      status: 'review',
+      assignee: 'Claude Code',
+      dueDate: daysFromToday(4),
+      createdDate: daysFromToday(-1),
+    }),
+
+    // ---------- Done ----------
+    createTask({
+      id: 'demo-10',
+      title: 'Ship the Deliverable Anchor Board',
+      description: 'Four pinned cards with one link each, saved in localStorage.',
+      type: 'feature',
+      status: 'done',
+      assignee: 'Claude Code',
+      dueDate: daysFromToday(-3),
+      createdDate: daysFromToday(-7),
+      contextTool: 'Claude',
+      contextUpdatedAt: hoursAgo(30),
+      context: 'Shipped as project-deliverables. Links tidy on blur and only http(s) addresses get an open link.',
+    }),
+    createTask({
+      id: 'demo-11',
+      title: 'Lock the palette and typography',
+      description: 'Tokens agreed in DESIGN.md and mirrored in the Tailwind config.',
       type: 'feature',
       status: 'done',
       assignee: 'Julia',
-      dueDate: daysFromToday(-1),
-      createdDate: daysFromToday(-6),
+      dueDate: daysFromToday(-6),
+      createdDate: daysFromToday(-9),
+    }),
+    createTask({
+      id: 'demo-12',
+      title: 'Build the avatar set from the clay references',
+      description: 'Four teammate avatars, resized small and wired in with an initials fallback.',
+      type: 'feature',
+      status: 'done',
+      assignee: 'Figma Make',
+      dueDate: daysFromToday(-4),
+      createdDate: daysFromToday(-8),
     }),
   ];
 }

@@ -38,6 +38,7 @@ These are the colors the build milestones will reference. Once chosen, paste the
 | `surface-card` | `#FFFFFF` | Card background |
 | `text-primary` | `#1A1D14` | Body text |
 | `text-muted` | `#5D6054` | Captions, dates, counts |
+| `brand-deep` | `#470084` | Small purple text such as eyebrow labels (about 12:1 on `surface-page`). Never for fills. |
 
 ### Task type (M6 `tag-style`)
 
@@ -65,6 +66,17 @@ A task is due at the end of its due day (local time). Rules live in `src/dueStat
 |---|---|---|
 | `alert-surface` | `#EFEAF9` | Background of the empty-title message and the delete confirmation. Text on it is `text-primary` (`#1A1D14`, about 14:1), always with a warning icon. Kept separate from the `type-bug` colors so Bug stays purely a task type. |
 
+### Deliverable Anchor cards (M11)
+
+Colors from `References/look-and-feel/my_color_palette.html`. Each card has a base color and an ink color for its text. Only the Deliverable Anchor Board uses these, so they never signal task type or due state.
+
+| Card | Base | Ink | Contrast |
+|---|---|---|---|
+| Presentation | `deliverable-presentation` `#9A54EB`, fading to `deliverable-presentation-deep` `#7C3FD1` | white | about 5–6:1, because small text sits on the deeper end |
+| Demo | `deliverable-demo` `#C3E83C` | `deliverable-demo-ink` `#293500` | about 9:1 |
+| Report | `deliverable-report` `#F6BADB` | `deliverable-report-ink` `#4B223C` | about 8:1 |
+| Documentation | `deliverable-documentation` `#EFEA7B` | `deliverable-documentation-ink` `#343200` | about 10:1 |
+
 ## 3. Typography
 
 | Role | Font | Why |
@@ -90,6 +102,9 @@ One short sentence per element. These set the tone for the build phase. The moda
 - **Modal:** Centered focused dialog over a soft dimmed backdrop so editing tasks and context feels calm.
 - **Empty states:** Light dashed containers with encouraging, low-friction copy that invites adding the next step.
 - **Drag affordance (if used):** Simple status controls and optional smooth drag-and-drop without crowding card surfaces.
+- **Deliverable Anchor cards:** Four colored cards pinned above the board, each with a number chip, a raised tile holding a clay icon, an eyebrow caption, a big title, a status dot (hollow when empty, filled when linked) and one URL field. The open-link arrow appears only for a real `http://` or `https://` address.
+- **Tactile depth:** Raised parts get a soft top highlight, a thin darker bottom lip and a diffuse shadow (`shadow-tile`, `shadow-lip-soft`, `shadow-lip-primary`, `shadow-card-*`). They are box-shadows, so they never change a card's height.
+- **Icons:** Outline icons (Lucide) with a soft 1.75 stroke, kept in `src/icons.jsx`. They are decorative, so the meaning is always also written as text. The four deliverable pictures are small clay icons sliced from `References/look-and-feel/clay_icons_style.png` into `src/assets/deliverables/`; the raw reference files stay out of git.
 
 ## 5. Voice / microcopy
 

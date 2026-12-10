@@ -3,6 +3,18 @@ import { getDueInfo } from './dueState.js';
 import { AI_TOOLS, CONTEXT_TEMPLATE, buildContextBriefing, formatRelative } from './context.js';
 import { copyText } from './clipboard.js';
 import Markdown from './Markdown.jsx';
+import Deliverables from './Deliverables.jsx';
+import { toAnchors } from './deliverables.js';
+import {
+  ALERT_ICON_PATHS,
+  CHEVRON_DOWN_PATHS,
+  COPY_ICON_PATHS,
+  DUE_ICON_PATHS,
+  Icon,
+  IconTile,
+  PLUS_ICON_PATHS,
+  TypeIcon,
+} from './icons.jsx';
 
 /**
  * VibeFlow — Kanban board for vibecoding tasks.
@@ -15,7 +27,8 @@ import Markdown from './Markdown.jsx';
  *   - M8  due-tint      : done here (due chip tinted by state; logic lives in src/dueState.js).
  *   - M9  context       : done here (Context + AI tool in the modal, Markdown preview; helpers in src/context.js).
  *   - M10 copy-prompt   : done here (Copy Context on cards and in the modal; briefing in src/context.js).
- *   - M11 project-deliverables : TODO M11 — Anchor Board above the board.
+ *   - M11 project-deliverables : done here (Deliverables banner in src/Deliverables.jsx; links in
+ *                                localStorage 'vibetracker.deliverables'). Icons live in src/icons.jsx.
  */
 
 /**
@@ -181,70 +194,6 @@ const TYPE_STYLES = {
   },
 };
 
-// Icons are Lucide "sparkles" (feature) and "bug" (bug), inlined as SVG (ISC license).
-const TYPE_ICON_PATHS = {
-  feature: [
-    'M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z',
-    'M20 3v4',
-    'M22 5h-4',
-    'M4 17v2',
-    'M5 18H3',
-  ],
-  bug: [
-    'm8 2 1.88 1.88',
-    'M14.12 3.88 16 2',
-    'M9 7.13v-1a3.003 3.003 0 1 1 6 0v1',
-    'M12 20c-3.3 0-6-2.7-6-6v-3a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v3c0 3.3-2.7 6-6 6',
-    'M12 20v-9',
-    'M6.53 9C4.6 8.8 3 7.1 3 5',
-    'M6 13H2',
-    'M3 21c0-2.1 1.7-3.9 3.8-4',
-    'M20.97 5c0 2.1-1.6 3.8-3.5 4',
-    'M22 13h-4',
-    'M17.2 17c2.1.1 3.8 1.9 3.8 4',
-  ],
-};
-
-// Lucide "copy", for the Copy Context buttons.
-const COPY_ICON_PATHS = [
-  'M20 9h-9a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h9a2 2 0 0 0 2-2v-9a2 2 0 0 0-2-2z',
-  'M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1',
-];
-
-// Lucide "chevron-down", hints that the owner badge opens a dropdown.
-const CHEVRON_DOWN_PATHS = ['m6 9 6 6 6-6'];
-
-// Lucide "triangle-alert", for validation errors and the delete confirmation.
-const ALERT_ICON_PATHS = [
-  'm21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3',
-  'M12 9v4',
-  'M12 17h.01',
-];
-
-/** Decorative SVG icon. The meaning is always also spelled out in text next to it. */
-function Icon({ paths, className = 'h-4 w-4' }) {
-  return (
-    <svg
-      aria-hidden="true"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      className={className}
-    >
-      {paths.map((d) => (
-        <path key={d} d={d} />
-      ))}
-    </svg>
-  );
-}
-
-function TypeIcon({ type, className }) {
-  return <Icon paths={TYPE_ICON_PATHS[type] ?? TYPE_ICON_PATHS.feature} className={className} />;
-}
-
 // ---------- Team avatars ----------
 
 // Team member -> avatar file in src/assets/avatars/ (160px copies of the originals in
@@ -391,34 +340,20 @@ function TeamStrip({ tasks, filter, onFilter }) {
 
 // ---------- Due-date chip (M8) ----------
 
-// Lucide icons: calendar, clock, circle-alert, check. Each state also has its own wording,
-// so the state never depends on color alone.
-const DUE_ICON_PATHS = {
-  calm: [
-    'M8 2v4',
-    'M16 2v4',
-    'M3 10h18',
-    'M19 4H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2z',
-  ],
-  warning: ['M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0z', 'M12 6v6l4 2'],
-  alarm: ['M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0z', 'M12 8v4', 'M12 16h.01'],
-  done: ['M20 6 9 17l-5-5'],
-};
-
 // Four visibly different chips. Full class strings so Tailwind can see them.
 //   calm    pale green + lime ring     warning  butter + amber ring (dark text)
 //   alarm   solid crimson, white text  done     neutral lavender-gray, muted text
 const DUE_STYLES = {
   calm: {
-    chip: 'bg-due-safe text-text-primary ring-1 ring-brand-accent',
+    chip: 'bg-due-safe text-text-primary ring-1 ring-brand-accent shadow-chip',
     icon: 'text-type-feature',
   },
   warning: {
-    chip: 'bg-due-warning text-text-primary ring-1 ring-due-warning-accent/70',
+    chip: 'bg-due-warning text-text-primary ring-1 ring-due-warning-accent/70 shadow-chip',
     icon: 'text-due-warning-accent',
   },
   alarm: {
-    chip: 'bg-due-overdue-accent text-white font-semibold',
+    chip: 'bg-due-overdue-accent text-white font-semibold shadow-chip-alarm',
     icon: 'text-white',
   },
   done: {
@@ -437,7 +372,7 @@ function DueChip({ info }) {
       data-due-state={info.state}
       className={`inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full px-1.5 py-0.5 text-[11px] font-medium ${style.chip}`}
     >
-      <Icon paths={DUE_ICON_PATHS[info.state]} className={`h-3 w-3 ${style.icon}`} />
+      <Icon paths={DUE_ICON_PATHS[info.state]} className={`h-3 w-3 ${style.icon}`} strokeWidth={2} />
       {info.label}
     </span>
   );
@@ -457,12 +392,9 @@ function TaskCard({ task, onOpen, highlighted, onHandoff, onCopy, now }) {
         >
           {type.label}
         </span>
-        <span
-          aria-hidden="true"
-          className={`flex h-7 w-7 items-center justify-center rounded-lg ${type.chip}`}
-        >
+        <IconTile className={`h-8 w-8 ${type.chip}`}>
           <TypeIcon type={task.type} />
-        </span>
+        </IconTile>
       </div>
 
       {/* Title and description each reserve two lines so cards keep a steady height. */}
@@ -496,9 +428,9 @@ function TaskCard({ task, onOpen, highlighted, onHandoff, onCopy, now }) {
             event.stopPropagation();
             onCopy(buildContextBriefing(task));
           }}
-          className="relative z-10 inline-flex items-center gap-1.5 rounded-lg px-2 py-1 text-xs font-medium text-text-primary transition-colors hover:bg-due-neutral focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary"
+          className="relative z-10 inline-flex items-center gap-1.5 rounded-full bg-white px-3 py-1 text-xs font-medium text-text-primary shadow-lip-soft ring-1 ring-black/5 transition hover:bg-due-neutral active:translate-y-px focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary"
         >
-          <Icon paths={COPY_ICON_PATHS} className="h-3.5 w-3.5" />
+          <Icon paths={COPY_ICON_PATHS} className="h-3.5 w-3.5" strokeWidth={2} />
           Copy Context
         </button>
       </div>
@@ -554,6 +486,9 @@ const FIELD =
 const LABEL = 'block text-sm font-medium text-text-primary';
 const BTN =
   'rounded-xl px-4 py-2 text-sm font-semibold focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary focus-visible:ring-offset-2';
+// Raised purple button (References/look-and-feel): soft gradient, darker bottom lip, presses down.
+// White text stays above 4.5:1 because the gradient ends in the deeper purple.
+const PRIMARY_BTN = `${BTN} rounded-2xl bg-gradient-to-b from-brand-primary to-deliverable-presentation-deep text-white shadow-lip-primary transition hover:brightness-105 active:translate-y-0.5 active:shadow-none`;
 
 /**
  * `task` is the task being edited, or null to create a new one.
@@ -661,9 +596,11 @@ function TaskModal({ task, defaultAssignee, now, onSave, onDelete, onCopy, onClo
               <p
                 id="task-title-error"
                 role="alert"
-                className="mt-2 flex items-center gap-2 rounded-lg bg-alert-surface px-3 py-2 text-sm font-medium text-text-primary"
+                className="mt-2 flex items-center gap-2 rounded-xl bg-alert-surface py-1.5 pl-2 pr-3 text-sm font-medium text-text-primary"
               >
-                <Icon paths={ALERT_ICON_PATHS} className="h-4 w-4 shrink-0" />
+                <IconTile className="h-6 w-6 rounded-lg bg-white text-text-primary">
+                  <Icon paths={ALERT_ICON_PATHS} className="h-3.5 w-3.5" strokeWidth={2} />
+                </IconTile>
                 {error}
               </p>
             )}
@@ -742,9 +679,9 @@ function TaskModal({ task, defaultAssignee, now, onSave, onDelete, onCopy, onClo
               <button
                 type="button"
                 onClick={() => onCopy(buildContextBriefing(form))}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-white px-2.5 py-1 text-xs font-semibold text-text-primary ring-1 ring-text-muted/30 transition-colors hover:bg-due-neutral focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary"
+                className="inline-flex items-center gap-1.5 rounded-full bg-white px-3 py-1 text-xs font-semibold text-text-primary shadow-lip-soft ring-1 ring-black/5 transition hover:bg-due-neutral active:translate-y-px focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary"
               >
-                <Icon paths={COPY_ICON_PATHS} className="h-3.5 w-3.5" />
+                <Icon paths={COPY_ICON_PATHS} className="h-3.5 w-3.5" strokeWidth={2} />
                 Copy Context
               </button>
               <div role="group" aria-label="Context view" className="flex rounded-lg bg-due-neutral p-0.5">
@@ -836,8 +773,10 @@ function TaskModal({ task, defaultAssignee, now, onSave, onDelete, onCopy, onClo
             aria-label="Confirm delete"
             className="rounded-2xl bg-alert-surface p-4 ring-1 ring-brand-primary/20"
           >
-            <p className="flex items-start gap-2 text-sm font-medium text-text-primary">
-              <Icon paths={ALERT_ICON_PATHS} className="mt-0.5 h-4 w-4 shrink-0" />
+            <p className="flex items-center gap-2 text-sm font-medium text-text-primary">
+              <IconTile className="h-6 w-6 rounded-lg bg-white text-text-primary">
+                <Icon paths={ALERT_ICON_PATHS} className="h-3.5 w-3.5" strokeWidth={2} />
+              </IconTile>
               Delete this task? This action cannot be undone.
             </p>
             <div className="mt-3 flex justify-end gap-2">
@@ -875,7 +814,7 @@ function TaskModal({ task, defaultAssignee, now, onSave, onDelete, onCopy, onClo
               >
                 Cancel
               </button>
-              <button type="submit" className={`${BTN} bg-brand-primary text-white`}>
+              <button type="submit" className={PRIMARY_BTN}>
                 {isEdit ? 'Save' : 'Add task'}
               </button>
             </div>
@@ -914,7 +853,15 @@ export default function App() {
   const [notice, setNotice] = useState(null); // { taskId, name, key }
   // Result of the last Copy Context click, shown as a toast.
   const [copyToast, setCopyToast] = useState(null); // { key, ok }
-  // TODO M11 project-deliverables: const [anchors, setAnchors] = useLocalStorage('vibetracker.anchors', [...]);
+  // Deliverable Anchor Board links (M11). Saved on every keystroke; always exactly four, in order.
+  const [storedAnchors, setStoredAnchors] = useLocalStorage('vibetracker.deliverables', toAnchors(null));
+  const anchors = toAnchors(storedAnchors);
+  const updateAnchor = (id, url) =>
+    setStoredAnchors((prev) =>
+      toAnchors(prev).map((anchor) =>
+        anchor.id === id ? { ...anchor, url: url.trim() === '' ? null : url } : anchor
+      )
+    );
 
   useEffect(() => {
     if (!notice) return undefined;
@@ -978,13 +925,18 @@ export default function App() {
         <button
           type="button"
           onClick={() => setModal({ task: null })}
-          className={`${BTN} bg-brand-primary text-white shadow-sm hover:opacity-90`}
+          aria-label="+ Task"
+          className={`${PRIMARY_BTN} inline-flex items-center gap-2`}
         >
-          + Task
+          <span aria-hidden="true" className="grid h-5 w-5 place-items-center rounded-full bg-white text-brand-deep">
+            <Icon paths={PLUS_ICON_PATHS} className="h-3 w-3" strokeWidth={2.5} />
+          </span>
+          Task
         </button>
       </header>
 
-      {/* TODO M11 project-deliverables: render the Anchor Board (Presentation / Demo / Report / Documentation) above the board. */}
+      {/* Pinned above the board: the four final deliverables, one link each. */}
+      <Deliverables anchors={anchors} onChange={updateAnchor} />
 
       <TeamStrip tasks={tasks} filter={filter} onFilter={setFilter} />
 
@@ -1032,10 +984,13 @@ export default function App() {
         )}
         {copyToast && (
           <div key={copyToast.key} className={TOAST}>
-            <Icon
-              paths={copyToast.ok ? DUE_ICON_PATHS.done : ALERT_ICON_PATHS}
-              className="h-4 w-4 shrink-0 text-brand-accent"
-            />
+            <span aria-hidden="true" className="grid h-6 w-6 shrink-0 place-items-center rounded-lg bg-white/10">
+              <Icon
+                paths={copyToast.ok ? DUE_ICON_PATHS.done : ALERT_ICON_PATHS}
+                className="h-4 w-4 text-brand-accent"
+                strokeWidth={2}
+              />
+            </span>
             {copyToast.ok
               ? 'Copied to clipboard!'
               : 'Couldn’t copy. Your browser blocked clipboard access.'}

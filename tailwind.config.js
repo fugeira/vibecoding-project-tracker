@@ -19,11 +19,36 @@ export default {
       animation: {
         'fade-in': 'fade-in 200ms ease-out',
       },
+      // "Tactile" depth from References/look-and-feel: a soft top highlight, a thin darker bottom
+      // lip, and a diffuse drop shadow. Box-shadows take no layout space, so cards keep their height.
+      boxShadow: {
+        tile: 'inset 0 1px 0 rgba(255,255,255,0.85), 0 2px 0 0 rgba(26,29,20,0.10), 0 6px 10px -6px rgba(26,29,20,0.25)',
+        chip: '0 1px 0 0 rgba(26,29,20,0.10)',
+        'chip-alarm': '0 2px 0 0 #7A1030',
+        'lip-soft': '0 2px 0 0 rgba(93,96,84,0.16), 0 5px 10px -5px rgba(26,29,20,0.18)',
+        'lip-primary': 'inset 0 1px 0 rgba(255,255,255,0.35), 0 4px 0 0 #6A2BB8, 0 10px 16px -8px rgba(106,43,184,0.55)',
+        'card-presentation': 'inset 0 1px 0 rgba(255,255,255,0.45), 0 6px 0 0 #6A2BB8, 0 16px 24px -12px rgba(106,43,184,0.55)',
+        'card-demo': 'inset 0 1px 0 rgba(255,255,255,0.55), 0 6px 0 0 #9BB91B, 0 16px 24px -12px rgba(110,140,10,0.5)',
+        'card-report': 'inset 0 1px 0 rgba(255,255,255,0.55), 0 6px 0 0 #DD8FBC, 0 16px 24px -12px rgba(200,90,150,0.45)',
+        'card-documentation': 'inset 0 1px 0 rgba(255,255,255,0.55), 0 6px 0 0 #C9C25A, 0 16px 24px -12px rgba(150,140,30,0.45)',
+      },
       // Tokens mirror DESIGN.md §2 (Stitch palette). Keep both files in sync.
       colors: {
         brand: {
           primary: '#9A54EB', // bg-brand-primary, text-brand-primary
           accent: '#C3E83C',
+          deep: '#470084', // eyebrow labels and small purple text (about 12:1 on surface-page)
+        },
+        // The four Deliverable Anchor cards (DESIGN.md §2). Base color + readable ink per card.
+        deliverable: {
+          presentation: '#9A54EB',
+          'presentation-deep': '#7C3FD1', // darker end of the purple, keeps white text at about 6:1
+          demo: '#C3E83C',
+          'demo-ink': '#293500',
+          report: '#F6BADB',
+          'report-ink': '#4B223C',
+          documentation: '#EFEA7B',
+          'documentation-ink': '#343200',
         },
         surface: {
           page: '#F7F4FE',    // bg-surface-page

@@ -43,3 +43,101 @@ export function formatRelative(iso, now = new Date()) {
     ...(sameYear ? {} : { year: 'numeric' }),
   });
 }
+
+// ---------- Copy Context (M10): a Markdown briefing to paste into an AI chat ----------
+
+const TYPE_LABELS = { feature: 'Feature', bug: 'Bug' };
+// Same labels as the board columns (STAGES in App.jsx).
+const STATUS_LABELS = {
+  todo: 'To Do',
+  'in-progress': 'In Progress',
+  review: 'Review',
+  done: 'Done',
+};
+
+const text = (value) => (typeof value === 'string' ? value.trim() : '');
+const HEADING_LINE = /^(#{1,6})(?:\s.*)?$/; // "## Title" or a bare "##"; "#hashtag" is not a heading
+const FENCE_LINE = /^\s*```/;
+
+/**
+ * Removes headings that have nothing under them (blank, or only empty sub-headings), so a half-filled
+ * template does not paste as "## Tried so far" with no text after it. Everything else is kept as written.
+ * Lines inside ``` code fences are never treated as headings.
+ */
+export function pruneEmptySections(markdown) {
+  const lines = String(markdown ?? '').replace(/\r\n?/g, '\n').split('\n');
+
+  let inFence = false;
+  const kinds = lines.map((line) => {
+    if (FENCE_LINE.test(line)) {
+      inFence = !inFence;
+      return { kind: 'content' };
+    }
+    if (inFence) return { kind: 'content' };
+    const heading = HEADING_LINE.exec(line);
+    if (heading) return { kind: 'heading', level: heading[1].length };
+    return { kind: line.trim() ? 'content' : 'blank' };
+  });
+
+  const kept = [];
+  lines.forEach((line, index) => {
+    const info = kinds[index];
+    if (info.kind === 'heading') {
+      // A heading owns everything up to the next heading of the same or a higher level.
+      let hasContent = false;
+      for (let next = index + 1; next < lines.length; next += 1) {
+        const other = kinds[next];
+        if (other.kind === 'heading' && other.level <= info.level) break;
+        if (other.kind === 'content') {
+          hasContent = true;
+          break;
+        }
+      }
+      if (!hasContent) return;
+    }
+    kept.push(line);
+  });
+
+  return kept.join('\n').replace(/\n{3,}/g, '\n\n').trim();
+}
+
+/**
+ * Builds the briefing for one task. Accepts a saved task or the modal's live form values:
+ * '' and null both mean "not set", and sections with nothing in them are left out entirely.
+ *
+ *   # Title
+ *
+ *   - **Type:** Bug
+ *   - **Status:** In Progress
+ *   - **Assignee:** Claude Code
+ *   - **Due:** 2026-12-15
+ *   - **AI tool:** Claude
+ *
+ *   ## Description
+ *   ...
+ *
+ *   ## Context
+ *   ...the Context field as written, minus empty headings...
+ */
+export function buildContextBriefing(task) {
+  const parts = [`# ${text(task.title) || 'Untitled task'}`];
+
+  const meta = [
+    ['Type', TYPE_LABELS[task.type]],
+    ['Status', STATUS_LABELS[task.status]],
+    ['Assignee', text(task.assignee)],
+    ['Due', text(task.dueDate)],
+    ['AI tool', text(task.contextTool)],
+  ]
+    .filter(([, value]) => value)
+    .map(([label, value]) => `- **${label}:** ${value}`);
+  if (meta.length) parts.push(meta.join('\n'));
+
+  const description = text(task.description);
+  if (description) parts.push(`## Description\n\n${description}`);
+
+  const context = pruneEmptySections(text(task.context));
+  if (context) parts.push(`## Context\n\n${context}`);
+
+  return `${parts.join('\n\n')}\n`;
+}

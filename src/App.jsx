@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { getDueInfo } from './dueState.js';
-import { AI_TOOLS, CONTEXT_TEMPLATE, formatRelative } from './context.js';
+import { AI_TOOLS, CONTEXT_TEMPLATE, buildContextBriefing, formatRelative } from './context.js';
+import { copyText } from './clipboard.js';
 import Markdown from './Markdown.jsx';
 
 /**
@@ -13,7 +14,7 @@ import Markdown from './Markdown.jsx';
  *   - M7  task-owner    : done here (avatars, team strip + filter, hand-off dropdown, toast).
  *   - M8  due-tint      : done here (due chip tinted by state; logic lives in src/dueState.js).
  *   - M9  context       : done here (Context + AI tool in the modal, Markdown preview; helpers in src/context.js).
- *   - M10 copy-prompt   : TODO M10.
+ *   - M10 copy-prompt   : done here (Copy Context on cards and in the modal; briefing in src/context.js).
  *   - M11 project-deliverables : TODO M11 — Anchor Board above the board.
  */
 
@@ -203,6 +204,12 @@ const TYPE_ICON_PATHS = {
     'M17.2 17c2.1.1 3.8 1.9 3.8 4',
   ],
 };
+
+// Lucide "copy", for the Copy Context buttons.
+const COPY_ICON_PATHS = [
+  'M20 9h-9a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h9a2 2 0 0 0 2-2v-9a2 2 0 0 0-2-2z',
+  'M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1',
+];
 
 // Lucide "chevron-down", hints that the owner badge opens a dropdown.
 const CHEVRON_DOWN_PATHS = ['m6 9 6 6 6-6'];
@@ -436,7 +443,7 @@ function DueChip({ info }) {
   );
 }
 
-function TaskCard({ task, onOpen, highlighted, onHandoff, now }) {
+function TaskCard({ task, onOpen, highlighted, onHandoff, onCopy, now }) {
   const type = TYPE_STYLES[task.type] ?? TYPE_STYLES.feature;
 
   return (
@@ -478,11 +485,28 @@ function TaskCard({ task, onOpen, highlighted, onHandoff, now }) {
         <OwnerControl task={task} highlighted={highlighted} onHandoff={onHandoff} />
         <DueChip info={getDueInfo(task, now)} />
       </div>
+
+      {/* Own row, so it never squeezes the owner badge or the due chip. Layered above the
+          card's click-through button, and it stops the click so the edit modal stays shut. */}
+      <div className="mt-2 border-t border-black/5 pt-2">
+        <button
+          type="button"
+          aria-label={`Copy Context for “${task.title}”`}
+          onClick={(event) => {
+            event.stopPropagation();
+            onCopy(buildContextBriefing(task));
+          }}
+          className="relative z-10 inline-flex items-center gap-1.5 rounded-lg px-2 py-1 text-xs font-medium text-text-primary transition-colors hover:bg-due-neutral focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary"
+        >
+          <Icon paths={COPY_ICON_PATHS} className="h-3.5 w-3.5" />
+          Copy Context
+        </button>
+      </div>
     </li>
   );
 }
 
-function Column({ stage, tasks, onOpen, notice, onHandoff, now }) {
+function Column({ stage, tasks, onOpen, notice, onHandoff, onCopy, now }) {
   return (
     <section
       aria-labelledby={`col-${stage.id}`}
@@ -513,6 +537,7 @@ function Column({ stage, tasks, onOpen, notice, onHandoff, now }) {
               onOpen={onOpen}
               highlighted={notice?.taskId === task.id}
               onHandoff={onHandoff}
+              onCopy={onCopy}
               now={now}
             />
           ))}
@@ -535,7 +560,7 @@ const BTN =
  * Only the form fields are passed to onSave; id, createdDate and the
  * context fields are handled by App so they are never lost.
  */
-function TaskModal({ task, defaultAssignee, now, onSave, onDelete, onClose }) {
+function TaskModal({ task, defaultAssignee, now, onSave, onDelete, onCopy, onClose }) {
   const isEdit = task !== null;
   // What the Context field held when the modal opened. New tasks start from the template;
   // existing tasks keep their own text (often empty) and are never given the template.
@@ -712,6 +737,16 @@ function TaskModal({ task, defaultAssignee, now, onSave, onDelete, onClose }) {
           <div>
             <div className="flex items-end justify-between gap-3">
               <label htmlFor="task-context" className={LABEL}>Context</label>
+              <div className="flex items-center gap-2">
+              {/* Copies what is on screen right now, including edits that are not saved yet. */}
+              <button
+                type="button"
+                onClick={() => onCopy(buildContextBriefing(form))}
+                className="inline-flex items-center gap-1.5 rounded-lg bg-white px-2.5 py-1 text-xs font-semibold text-text-primary ring-1 ring-text-muted/30 transition-colors hover:bg-due-neutral focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary"
+              >
+                <Icon paths={COPY_ICON_PATHS} className="h-3.5 w-3.5" />
+                Copy Context
+              </button>
               <div role="group" aria-label="Context view" className="flex rounded-lg bg-due-neutral p-0.5">
                 {[
                   ['write', 'Write'],
@@ -731,6 +766,7 @@ function TaskModal({ task, defaultAssignee, now, onSave, onDelete, onClose }) {
                     {label}
                   </button>
                 ))}
+              </div>
               </div>
             </div>
 
@@ -851,6 +887,10 @@ function TaskModal({ task, defaultAssignee, now, onSave, onDelete, onClose }) {
   );
 }
 
+// Shared look of the calm toasts (hand-off, copy): dark ink pill, 200 ms fade.
+const TOAST =
+  'flex animate-fade-in items-center gap-3 rounded-2xl bg-text-primary py-2.5 pl-3 pr-5 text-sm font-medium text-white shadow-lg motion-reduce:animate-none';
+
 /** Current time, refreshed every minute so due states change on their own (e.g. at midnight). */
 function useNow(intervalMs = 60_000) {
   const [now, setNow] = useState(() => new Date());
@@ -872,6 +912,8 @@ export default function App() {
   const [filter, setFilter] = useState(null);
   // Last hand-off, shown as a toast and as a highlight on that card's owner badge.
   const [notice, setNotice] = useState(null); // { taskId, name, key }
+  // Result of the last Copy Context click, shown as a toast.
+  const [copyToast, setCopyToast] = useState(null); // { key, ok }
   // TODO M11 project-deliverables: const [anchors, setAnchors] = useLocalStorage('vibetracker.anchors', [...]);
 
   useEffect(() => {
@@ -880,9 +922,21 @@ export default function App() {
     return () => clearTimeout(timer);
   }, [notice]);
 
+  useEffect(() => {
+    if (!copyToast) return undefined;
+    const timer = setTimeout(() => setCopyToast(null), 2600);
+    return () => clearTimeout(timer);
+  }, [copyToast]);
+
   const closeModal = () => setModal(null);
 
   const announceHandoff = (taskId, name) => setNotice({ taskId, name, key: Date.now() });
+
+  // Copy a ready-made briefing (from a card or from the modal) and say how it went.
+  const handleCopy = async (briefing) => {
+    const ok = await copyText(briefing);
+    setCopyToast({ key: Date.now(), ok });
+  };
 
   // Quick hand-off from a card's owner dropdown. Saved to localStorage right away.
   const handleHandoff = (task, name) => {
@@ -945,6 +999,7 @@ export default function App() {
             onOpen={(task) => setModal({ task })}
             notice={notice}
             onHandoff={handleHandoff}
+            onCopy={handleCopy}
             now={now}
           />
         ))}
@@ -958,6 +1013,7 @@ export default function App() {
           now={now}
           onSave={handleSave}
           onDelete={handleDelete}
+          onCopy={handleCopy}
           onClose={closeModal}
         />
       )}
@@ -966,15 +1022,23 @@ export default function App() {
       <div
         role="status"
         aria-live="polite"
-        className="pointer-events-none fixed inset-x-0 bottom-6 z-50 flex justify-center"
+        className="pointer-events-none fixed inset-x-0 bottom-6 z-50 flex flex-col items-center gap-2"
       >
         {notice && (
-          <div
-            key={notice.key}
-            className="flex animate-fade-in items-center gap-3 rounded-2xl bg-text-primary py-2.5 pl-3 pr-5 text-sm font-medium text-white shadow-lg motion-reduce:animate-none"
-          >
+          <div key={notice.key} className={TOAST}>
             <Avatar name={notice.name} size="sm" />
             Handed off to {notice.name}.
+          </div>
+        )}
+        {copyToast && (
+          <div key={copyToast.key} className={TOAST}>
+            <Icon
+              paths={copyToast.ok ? DUE_ICON_PATHS.done : ALERT_ICON_PATHS}
+              className="h-4 w-4 shrink-0 text-brand-accent"
+            />
+            {copyToast.ok
+              ? 'Copied to clipboard!'
+              : 'Couldn’t copy. Your browser blocked clipboard access.'}
           </div>
         )}
       </div>

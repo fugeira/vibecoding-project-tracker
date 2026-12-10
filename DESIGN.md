@@ -99,7 +99,7 @@ Three lines of microcopy that capture the tone of the product. Keep it short —
 |---|---|
 | "+" button label | `+ Task` |
 | Empty column placeholder | `Nothing here yet — ready for the next step.` |
-| Toast after "Copy as Prompt Context" | `Prompt context copied — ready to paste.` |
+| Toast after "Copy Context" | `Copied to clipboard!` |
 | Confirm-delete message | `Delete this task? This action cannot be undone.` |
 | Handoff toast (M7 `task-owner`) | `Handed off to {name}.` |
 

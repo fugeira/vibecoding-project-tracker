@@ -34,7 +34,7 @@ Each task carries the prompt context that produced it, so you (or whichever AI t
 1. Open the Webapp. The board loads from local storage.
 2. Click "+" to add a task. Fill in title, type, assignee, due date, prompt context.
 3. Move the task across columns as you work.
-4. When stuck, click "Copy as Prompt Context" on a task and paste it into Claude/ChatGPT/Cursor to continue.
+4. When stuck, click "Copy Context" on a task and paste it into Claude/ChatGPT/Cursor to continue.
 5. Hand off a task to an AI teammate (or take it back) with one dropdown.
 6. Drop final deliverable links into the Anchor Board as you produce them.
 
@@ -117,12 +117,12 @@ You own every milestone. Work through them in this order. The last column is opt
 | 7 | `task-owner` | Owner indicator + handoff (you or an AI teammate) | Claude Code (Gemini for handoff toast copy) |
 | 8 | `due-tint` | Due-date color tinting | Claude Code (Figma Make for tint palette) |
 | 9 | `context` | Context field on the task modal | Claude Code (Gemini for briefing structure) |
-| 10 | `copy-prompt` | "Copy as Prompt Context" button | Claude Code (Gemini for template wording) |
+| 10 | `copy-prompt` | "Copy Context" button | Claude Code (Gemini for template wording) |
 | 11 | `project-deliverables` | Deliverable Anchor Board | Claude Code (Figma Make for layout) |
 | 12 | `secret-sauce` | The one thing that makes it yours | none: the idea is yours |
 | 13 | `pitch-ready` | Demo + pitch rehearsal | none: your own voice |
 
-**Dependency note.** M2 and M3 both come before M4. Do them in either order, but keep M3 short: the palette has to be in `tailwind.config.js` before you start building. M6 / M7 / M8 / M11 all depend on M4 + M5 being done first. While an AI teammate is generating M4 + M5, use the waiting time to draft the Markdown template for the "Copy as Prompt Context" output (M10). M12 `secret-sauce` is open-ended: pick whatever makes the tracker uniquely yours. The constraint is "must be visible in the demo and must not break anything else."
+**Dependency note.** M2 and M3 both come before M4. Do them in either order, but keep M3 short: the palette has to be in `tailwind.config.js` before you start building. M6 / M7 / M8 / M11 all depend on M4 + M5 being done first. While an AI teammate is generating M4 + M5, use the waiting time to draft the Markdown template for the "Copy Context" output (M10). M12 `secret-sauce` is open-ended: pick whatever makes the tracker uniquely yours. The constraint is "must be visible in the demo and must not break anything else."
 
 ## 10. AI / vibe coding angle
 
@@ -161,7 +161,7 @@ Fill in:
 The hackathon is "done" when all 13 milestone tags are pushed to your repo and visible on the dashboard. The pitch is "done" when:
 
 - The board loads on Vercel without errors.
-- The "Copy as Prompt Context" demo works on stage.
+- The "Copy Context" demo works on stage.
 - 5 min pitch is rehearsed.
 
 ---

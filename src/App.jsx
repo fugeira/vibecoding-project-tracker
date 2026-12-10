@@ -6,7 +6,7 @@ import { useState, useEffect } from 'react';
  * Milestone status:
  *   - M4  data-model    : done here (task model, localStorage, four-column board).
  *   - M5  crud-modal    : done here (+ Task, click card to edit, status dropdown, delete).
- *   - M6  tag-style     : basic type tag + stripe shown; refine in M6.
+ *   - M6  tag-style     : done here (type label, corner icon and accent shared by card and modal).
  *   - M7  task-owner    : basic owner badge shown; handoff dropdown is TODO M7.
  *   - M8  due-tint      : due date shown as plain text; TODO M8 adds tinting.
  *   - M9  context       : fields exist on the model; TODO M9 adds the modal field.
@@ -163,19 +163,71 @@ export function useLocalStorage(key, initialValue) {
 
 // ---------- Presentation ----------
 
+// One source of truth for how a task type looks, used by the card and the modal.
+// Light accent (stripe) + pale tint (surfaces) + dark base (text and icons) per DESIGN.md §2.
 // Full class strings so Tailwind can see them.
 const TYPE_STYLES = {
   feature: {
     label: 'Feature',
-    stripe: 'bg-type-feature',
+    stripe: 'bg-type-feature-accent',
     tag: 'bg-type-feature-tint text-type-feature',
+    chip: 'bg-type-feature-tint text-type-feature',
+    selected:
+      'peer-checked:bg-type-feature-tint peer-checked:text-type-feature peer-checked:ring-2 peer-checked:ring-type-feature-accent',
   },
   bug: {
     label: 'Bug',
-    stripe: 'bg-type-bug',
+    stripe: 'bg-type-bug-accent',
     tag: 'bg-type-bug-tint text-type-bug',
+    chip: 'bg-type-bug-tint text-type-bug',
+    selected:
+      'peer-checked:bg-type-bug-tint peer-checked:text-type-bug peer-checked:ring-2 peer-checked:ring-type-bug-accent',
   },
 };
+
+// Icons are Lucide "sparkles" (feature) and "bug" (bug), inlined as SVG (ISC license).
+const TYPE_ICON_PATHS = {
+  feature: [
+    'M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z',
+    'M20 3v4',
+    'M22 5h-4',
+    'M4 17v2',
+    'M5 18H3',
+  ],
+  bug: [
+    'm8 2 1.88 1.88',
+    'M14.12 3.88 16 2',
+    'M9 7.13v-1a3.003 3.003 0 1 1 6 0v1',
+    'M12 20c-3.3 0-6-2.7-6-6v-3a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v3c0 3.3-2.7 6-6 6',
+    'M12 20v-9',
+    'M6.53 9C4.6 8.8 3 7.1 3 5',
+    'M6 13H2',
+    'M3 21c0-2.1 1.7-3.9 3.8-4',
+    'M20.97 5c0 2.1-1.6 3.8-3.5 4',
+    'M22 13h-4',
+    'M17.2 17c2.1.1 3.8 1.9 3.8 4',
+  ],
+};
+
+/** Decorative icon: the type is always also spelled out in text next to it. */
+function TypeIcon({ type, className = 'h-4 w-4' }) {
+  return (
+    <svg
+      aria-hidden="true"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className={className}
+    >
+      {(TYPE_ICON_PATHS[type] ?? TYPE_ICON_PATHS.feature).map((d) => (
+        <path key={d} d={d} />
+      ))}
+    </svg>
+  );
+}
 
 function initials(name) {
   return name
@@ -188,14 +240,14 @@ function initials(name) {
 
 function OwnerBadge({ name }) {
   return (
-    <span className="inline-flex items-center gap-2 text-xs text-text-muted">
+    <span className="inline-flex min-w-0 items-center gap-2 text-xs text-text-muted">
       <span
         aria-hidden="true"
-        className="flex h-6 w-6 items-center justify-center rounded-full bg-due-neutral font-mono text-[10px] font-medium text-text-primary"
+        className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-due-neutral font-mono text-[10px] font-medium text-text-primary"
       >
         {initials(name)}
       </span>
-      {name}
+      <span className="truncate">{name}</span>
     </span>
   );
 }
@@ -207,31 +259,43 @@ function TaskCard({ task, onOpen }) {
     <li className="relative cursor-pointer overflow-hidden rounded-2xl bg-surface-card py-3 pl-5 pr-4 shadow-sm ring-1 ring-black/5 transition-shadow hover:shadow-md focus-within:ring-2 focus-within:ring-brand-primary">
       <span aria-hidden="true" className={`absolute inset-y-0 left-0 w-1.5 ${type.stripe}`} />
 
-      <span
-        className={`inline-block rounded-md px-2 py-0.5 font-mono text-[11px] font-medium uppercase tracking-wide ${type.tag}`}
-      >
-        {type.label}
-      </span>
+      {/* Type label on the left, type icon in the top-right corner. */}
+      <div className="flex items-center justify-between">
+        <span
+          className={`inline-block rounded-md px-2 py-0.5 font-mono text-[11px] font-medium uppercase tracking-wide ${type.tag}`}
+        >
+          {type.label}
+        </span>
+        <span
+          aria-hidden="true"
+          className={`flex h-7 w-7 items-center justify-center rounded-lg ${type.chip}`}
+        >
+          <TypeIcon type={task.type} />
+        </span>
+      </div>
 
-      <h3 className="mt-2 line-clamp-2 text-sm font-medium text-text-primary">
+      {/* Title and description each reserve two lines so cards keep a steady height. */}
+      <h3 className="mt-2 min-h-10 text-sm font-medium leading-5 text-text-primary">
         {/* The ::after stretches this button over the whole card, so the card is one click target. */}
         <button
           type="button"
           onClick={() => onOpen(task)}
-          className="text-left focus:outline-none after:absolute after:inset-0"
+          className="line-clamp-2 block text-left focus:outline-none after:absolute after:inset-0"
         >
           {task.title}
         </button>
       </h3>
 
-      {task.description && (
-        <p className="mt-1 line-clamp-2 text-sm text-text-muted">{task.description}</p>
-      )}
+      <p className="mt-1 line-clamp-2 min-h-10 text-sm leading-5 text-text-muted">
+        {task.description}
+      </p>
 
-      <div className="mt-3 flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
+      <div className="mt-3 flex items-center justify-between gap-2">
         <OwnerBadge name={task.assignee} />
         {task.dueDate && (
-          <span className="whitespace-nowrap font-mono text-xs text-text-muted">Due {formatDate(task.dueDate)}</span>
+          <span className="shrink-0 whitespace-nowrap font-mono text-xs text-text-muted">
+            Due {formatDate(task.dueDate)}
+          </span>
         )}
       </div>
     </li>
@@ -377,14 +441,31 @@ function TaskModal({ task, onSave, onDelete, onClose }) {
             />
           </div>
 
-          <div className="grid grid-cols-2 gap-4">
-            <div>
-              <label htmlFor="task-type" className={LABEL}>Type</label>
-              <select id="task-type" value={form.type} onChange={update('type')} className={FIELD}>
-                <option value="feature">Feature</option>
-                <option value="bug">Bug</option>
-              </select>
+          <fieldset>
+            <legend className={LABEL}>Type</legend>
+            <div className="mt-1 grid grid-cols-2 gap-2">
+              {Object.entries(TYPE_STYLES).map(([id, style]) => (
+                <label key={id} className="cursor-pointer">
+                  <input
+                    type="radio"
+                    name="task-type"
+                    value={id}
+                    checked={form.type === id}
+                    onChange={update('type')}
+                    className="peer sr-only"
+                  />
+                  <span
+                    className={`flex items-center gap-2 rounded-xl bg-white px-3 py-2 text-sm font-medium text-text-muted ring-1 ring-text-muted/30 peer-focus-visible:ring-2 peer-focus-visible:ring-brand-primary ${style.selected}`}
+                  >
+                    <TypeIcon type={id} />
+                    {style.label}
+                  </span>
+                </label>
+              ))}
             </div>
+          </fieldset>
+
+          <div className="grid grid-cols-2 gap-4">
             <div>
               <label htmlFor="task-status" className={LABEL}>Status</label>
               <select id="task-status" value={form.status} onChange={update('status')} className={FIELD}>
@@ -401,7 +482,7 @@ function TaskModal({ task, onSave, onDelete, onClose }) {
                 ))}
               </select>
             </div>
-            <div>
+            <div className="col-span-2">
               <label htmlFor="task-due" className={LABEL}>Due date</label>
               <input
                 id="task-due"

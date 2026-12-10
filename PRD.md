@@ -1,6 +1,6 @@
 # Vibecoding Project Tracker — PRD
 
-**Status:** Hackathon starter PRD · review and fill in the **`<TODO>`** sections before you tag `prd-done`.
+**Status:** Complete (Reviewed)
 
 ---
 
@@ -95,10 +95,10 @@ You build this tracker on your own, but you don't vibecode alone: the AI tools y
 
 | Slot | Name | Role |
 |---|---|---|
-| You | `<TODO your name>` | GitHub handle: `<TODO>` |
-| AI teammate 1 | `<TODO e.g. Claude>` | `<TODO what you hand it, e.g. "scaffolding and refactors">` |
-| AI teammate 2 | `<TODO e.g. Cursor>` | `<TODO>` |
-| AI teammate 3 (optional) | `<TODO>` | `<TODO>` |
+| You | Julia | GitHub handle: `fugeira` · Product & UX Designer, Vibe Coder |
+| AI teammate 1 | Claude Code | Frontend scaffolding, Kanban & modal implementation, refactoring, and milestone commits |
+| AI teammate 2 | Gemini | Concept architecture, UX/flow structuring, microcopy, and review |
+| AI teammate 3 (optional) | Figma Make | Visual exploration, soft-clay UI references, and token/layout direction |
 
 These names become the **only** allowed values for `Task.assignee`. No auth, just a dropdown. Copy the same names into the `TEAM` constant in `src/App.jsx`.
 
@@ -111,14 +111,14 @@ You own every milestone. Work through them in this order. The last column is opt
 | # | Tag | Title | Lead AI teammate (optional) |
 |---|---|---|---|
 | 3 | `design-done` | Design system + voice (DESIGN.md) | none: design taste is yours |
-| 4 | `data-model` | Task model + board view | `<TODO>` |
-| 5 | `crud-modal` | Add / edit / delete modal | `<TODO>` |
-| 6 | `tag-style` | Feature / bug colors | `<TODO>` |
-| 7 | `task-owner` | Owner indicator + handoff (you or an AI teammate) | `<TODO>` |
-| 8 | `due-tint` | Due-date color tinting | `<TODO>` |
-| 9 | `context` | Context field on the task modal | `<TODO>` |
-| 10 | `copy-prompt` | "Copy as Prompt Context" button | `<TODO>` |
-| 11 | `project-deliverables` | Deliverable Anchor Board | `<TODO>` |
+| 4 | `data-model` | Task model + board view | Claude Code |
+| 5 | `crud-modal` | Add / edit / delete modal | Claude Code |
+| 6 | `tag-style` | Feature / bug colors | Claude Code (Figma Make for color direction) |
+| 7 | `task-owner` | Owner indicator + handoff (you or an AI teammate) | Claude Code (Gemini for handoff toast copy) |
+| 8 | `due-tint` | Due-date color tinting | Claude Code (Figma Make for tint palette) |
+| 9 | `context` | Context field on the task modal | Claude Code (Gemini for briefing structure) |
+| 10 | `copy-prompt` | "Copy as Prompt Context" button | Claude Code (Gemini for template wording) |
+| 11 | `project-deliverables` | Deliverable Anchor Board | Claude Code (Figma Make for layout) |
 | 12 | `secret-sauce` | The one thing that makes it yours | none: the idea is yours |
 | 13 | `pitch-ready` | Demo + pitch rehearsal | none: your own voice |
 
@@ -143,9 +143,9 @@ Keep the Context field of each real task up to date as you work. By the end of t
 
 Fill in:
 
-- **Tracker name:** `<TODO>`
-- **Tagline (one sentence):** `<TODO>`
-- **Tracker URL after deploy:** `<TODO>` (Vercel will give it to you)
+- **Tracker name:** `VibeFlow`
+- **Tagline (one sentence):** `A calm, tactile Kanban tracker for vibecoders to manage tasks, AI handoffs, and reusable prompt context.`
+- **Tracker URL after deploy:** `Pending deployment (will be added before M13 pitch-ready)`
 
 ## 12. Out of scope (do not build)
 

@@ -7,7 +7,7 @@ import { useState, useEffect } from 'react';
  *   - M4  data-model    : done here (task model, localStorage, four-column board).
  *   - M5  crud-modal    : done here (+ Task, click card to edit, status dropdown, delete).
  *   - M6  tag-style     : done here (type label, corner icon and accent shared by card and modal).
- *   - M7  task-owner    : basic owner badge shown; handoff dropdown is TODO M7.
+ *   - M7  task-owner    : done here (avatars, team strip + filter, hand-off dropdown, toast).
  *   - M8  due-tint      : due date shown as plain text; TODO M8 adds tinting.
  *   - M9  context       : fields exist on the model; TODO M9 adds the modal field.
  *   - M10 copy-prompt   : TODO M10.
@@ -209,6 +209,9 @@ const TYPE_ICON_PATHS = {
   ],
 };
 
+// Lucide "chevron-down", hints that the owner badge opens a dropdown.
+const CHEVRON_DOWN_PATHS = ['m6 9 6 6 6-6'];
+
 // Lucide "triangle-alert", for validation errors and the delete confirmation.
 const ALERT_ICON_PATHS = [
   'm21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3',
@@ -240,6 +243,29 @@ function TypeIcon({ type, className }) {
   return <Icon paths={TYPE_ICON_PATHS[type] ?? TYPE_ICON_PATHS.feature} className={className} />;
 }
 
+// ---------- Team avatars ----------
+
+// Team member -> avatar file in src/assets/avatars/ (160px copies of the originals in
+// References/Avatars: My_Avatar, Claude, Gemini, Figma_Make). Add a file here to give a
+// teammate a picture; anyone without one gets an initials circle.
+const AVATAR_FILES = {
+  'Julia': 'julia.jpg',
+  'Claude Code': 'claude-code.jpg',
+  'Gemini': 'gemini.jpg',
+  'Figma Make': 'figma-make.jpg',
+};
+
+// Vite bundles whatever exists. A missing file just yields no entry, so the fallback shows.
+const AVATAR_MODULES = import.meta.glob('./assets/avatars/*.jpg', {
+  eager: true,
+  import: 'default',
+});
+
+function avatarSrc(name) {
+  const file = AVATAR_FILES[name];
+  return file ? AVATAR_MODULES[`./assets/avatars/${file}`] ?? null : null;
+}
+
 function initials(name) {
   return name
     .split(' ')
@@ -249,21 +275,119 @@ function initials(name) {
     .toUpperCase();
 }
 
-function OwnerBadge({ name }) {
+// Full class strings so Tailwind can see them.
+const AVATAR_SIZES = {
+  sm: 'h-6 w-6 text-[10px]',
+  md: 'h-8 w-8 text-xs',
+  lg: 'h-9 w-9 text-xs',
+};
+
+/** Round avatar. Falls back to on-palette initials if there is no image or it fails to load. */
+function Avatar({ name, size = 'md' }) {
+  const src = avatarSrc(name);
+  const [failedSrc, setFailedSrc] = useState(null);
+  const showImage = src && failedSrc !== src;
+
   return (
-    <span className="inline-flex min-w-0 items-center gap-2 text-xs text-text-muted">
-      <span
-        aria-hidden="true"
-        className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-due-neutral font-mono text-[10px] font-medium text-text-primary"
-      >
-        {initials(name)}
-      </span>
-      <span className="truncate">{name}</span>
+    <span
+      aria-hidden="true"
+      className={`flex shrink-0 items-center justify-center overflow-hidden rounded-full bg-due-neutral font-mono font-medium text-text-primary ring-1 ring-black/5 ${AVATAR_SIZES[size]}`}
+    >
+      {showImage ? (
+        <img
+          src={src}
+          alt=""
+          draggable={false}
+          onError={() => setFailedSrc(src)}
+          className="h-full w-full object-cover"
+        />
+      ) : (
+        initials(name)
+      )}
     </span>
   );
 }
 
-function TaskCard({ task, onOpen }) {
+/**
+ * Owner badge on a card: avatar + name, and a "Hand off to…" dropdown.
+ * The native <select> sits invisibly on top of the badge, so the badge itself is the control.
+ * It is layered above the card's click-through button, and stops clicks so the edit modal stays shut.
+ */
+function OwnerControl({ task, highlighted, onHandoff }) {
+  const options = TEAM.filter((name) => name !== task.assignee);
+
+  return (
+    <div
+      className={`relative z-10 flex min-w-0 items-center gap-1.5 rounded-full py-0.5 pl-0.5 pr-1.5 transition-colors duration-300 focus-within:ring-2 focus-within:ring-brand-primary ${
+        highlighted ? 'bg-brand-accent/40 ring-2 ring-brand-accent' : 'hover:bg-due-neutral'
+      }`}
+    >
+      <Avatar name={task.assignee} size="md" />
+      <span className="truncate text-[13px] font-medium text-text-primary">{task.assignee}</span>
+      <Icon paths={CHEVRON_DOWN_PATHS} className="h-3.5 w-3.5 shrink-0 text-text-muted" />
+      <select
+        aria-label={`Hand off “${task.title}” to…`}
+        value=""
+        onClick={(event) => event.stopPropagation()}
+        onChange={(event) => onHandoff(task, event.target.value)}
+        className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
+      >
+        <option value="" disabled>
+          Hand off to…
+        </option>
+        {options.map((name) => (
+          <option key={name} value={name}>
+            {name}
+          </option>
+        ))}
+      </select>
+    </div>
+  );
+}
+
+/** Team strip above the board: who has how many active tasks, and filter-by-teammate. */
+function TeamStrip({ tasks, filter, onFilter }) {
+  const activeCount = (name) =>
+    tasks.filter((task) => task.assignee === name && task.status !== 'done').length;
+  const chip = (selected) =>
+    `flex items-center gap-2 rounded-2xl px-3 py-2 text-left transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary ${
+      selected ? 'bg-brand-primary/10 ring-2 ring-brand-primary' : 'bg-white/70 ring-1 ring-black/5 hover:bg-white'
+    }`;
+
+  return (
+    <section aria-label="Team" className="mb-4 flex flex-wrap items-center gap-2">
+      <button
+        type="button"
+        aria-pressed={filter === null}
+        onClick={() => onFilter(null)}
+        className={chip(filter === null)}
+      >
+        <span className="text-sm font-medium text-text-primary">All</span>
+        <span className="rounded-full bg-due-neutral px-2 py-0.5 font-mono text-xs text-text-primary">
+          {tasks.length}
+        </span>
+      </button>
+
+      {TEAM.map((name) => (
+        <button
+          key={name}
+          type="button"
+          aria-pressed={filter === name}
+          onClick={() => onFilter(filter === name ? null : name)}
+          className={chip(filter === name)}
+        >
+          <Avatar name={name} size="lg" />
+          <span>
+            <span className="block text-sm font-medium leading-4 text-text-primary">{name}</span>
+            <span className="block font-mono text-xs text-text-muted">{activeCount(name)} active</span>
+          </span>
+        </button>
+      ))}
+    </section>
+  );
+}
+
+function TaskCard({ task, onOpen, highlighted, onHandoff }) {
   const type = TYPE_STYLES[task.type] ?? TYPE_STYLES.feature;
 
   return (
@@ -302,7 +426,7 @@ function TaskCard({ task, onOpen }) {
       </p>
 
       <div className="mt-3 flex items-center justify-between gap-2">
-        <OwnerBadge name={task.assignee} />
+        <OwnerControl task={task} highlighted={highlighted} onHandoff={onHandoff} />
         {task.dueDate && (
           <span className="shrink-0 whitespace-nowrap font-mono text-xs text-text-muted">
             Due {formatDate(task.dueDate)}
@@ -313,7 +437,7 @@ function TaskCard({ task, onOpen }) {
   );
 }
 
-function Column({ stage, tasks, onOpen }) {
+function Column({ stage, tasks, onOpen, notice, onHandoff }) {
   return (
     <section
       aria-labelledby={`col-${stage.id}`}
@@ -338,7 +462,13 @@ function Column({ stage, tasks, onOpen }) {
       ) : (
         <ul className="flex flex-col gap-3">
           {tasks.map((task) => (
-            <TaskCard key={task.id} task={task} onOpen={onOpen} />
+            <TaskCard
+              key={task.id}
+              task={task}
+              onOpen={onOpen}
+              highlighted={notice?.taskId === task.id}
+              onHandoff={onHandoff}
+            />
           ))}
         </ul>
       )}
@@ -359,14 +489,14 @@ const BTN =
  * Only the form fields are passed to onSave; id, createdDate and the
  * context fields are handled by App so they are never lost.
  */
-function TaskModal({ task, onSave, onDelete, onClose }) {
+function TaskModal({ task, defaultAssignee, onSave, onDelete, onClose }) {
   const isEdit = task !== null;
   const [form, setForm] = useState(() => ({
     title: task?.title ?? '',
     description: task?.description ?? '',
     type: task?.type ?? 'feature',
     status: task?.status ?? 'todo',
-    assignee: task?.assignee ?? TEAM[0],
+    assignee: task?.assignee ?? defaultAssignee ?? TEAM[0],
     dueDate: task?.dueDate ?? '',
   }));
   const [error, setError] = useState('');
@@ -573,9 +703,28 @@ export default function App() {
   const [tasks, setTasks] = useLocalStorage(STORAGE_KEY, SEED_TASKS);
   // null = closed · { task: null } = create · { task } = edit
   const [modal, setModal] = useState(null);
+  // Team strip filter: a teammate's name, or null for everyone.
+  const [filter, setFilter] = useState(null);
+  // Last hand-off, shown as a toast and as a highlight on that card's owner badge.
+  const [notice, setNotice] = useState(null); // { taskId, name, key }
   // TODO M11 project-deliverables: const [anchors, setAnchors] = useLocalStorage('vibetracker.anchors', [...]);
 
+  useEffect(() => {
+    if (!notice) return undefined;
+    const timer = setTimeout(() => setNotice(null), 3200);
+    return () => clearTimeout(timer);
+  }, [notice]);
+
   const closeModal = () => setModal(null);
+
+  const announceHandoff = (taskId, name) => setNotice({ taskId, name, key: Date.now() });
+
+  // Quick hand-off from a card's owner dropdown. Saved to localStorage right away.
+  const handleHandoff = (task, name) => {
+    if (!TEAM.includes(name) || name === task.assignee) return;
+    setTasks((prev) => prev.map((t) => (t.id === task.id ? { ...t, assignee: name } : t)));
+    announceHandoff(task.id, name);
+  };
 
   const handleSave = (fields) => {
     if (modal.task) {
@@ -583,6 +732,7 @@ export default function App() {
       setTasks((prev) =>
         prev.map((t) => (t.id === modal.task.id ? { ...t, ...fields } : t))
       );
+      if (fields.assignee !== modal.task.assignee) announceHandoff(modal.task.id, fields.assignee);
     } else {
       setTasks((prev) => [...prev, createTask(fields)]);
     }
@@ -617,13 +767,19 @@ export default function App() {
 
       {/* TODO M11 project-deliverables: render the Anchor Board (Presentation / Demo / Report / Documentation) above the board. */}
 
+      <TeamStrip tasks={tasks} filter={filter} onFilter={setFilter} />
+
       <main className="grid min-w-[960px] grid-cols-4 items-start gap-4">
         {STAGES.map((stage) => (
           <Column
             key={stage.id}
             stage={stage}
-            tasks={tasks.filter((task) => task.status === stage.id)}
+            tasks={tasks.filter(
+              (task) => task.status === stage.id && (filter === null || task.assignee === filter)
+            )}
             onOpen={(task) => setModal({ task })}
+            notice={notice}
+            onHandoff={handleHandoff}
           />
         ))}
       </main>
@@ -632,11 +788,29 @@ export default function App() {
         <TaskModal
           key={modal.task?.id ?? 'new'}
           task={modal.task}
+          defaultAssignee={filter}
           onSave={handleSave}
           onDelete={handleDelete}
           onClose={closeModal}
         />
       )}
+
+      {/* Calm, non-blocking acknowledgment. The live region stays mounted so screen readers announce it. */}
+      <div
+        role="status"
+        aria-live="polite"
+        className="pointer-events-none fixed inset-x-0 bottom-6 z-50 flex justify-center"
+      >
+        {notice && (
+          <div
+            key={notice.key}
+            className="flex animate-fade-in items-center gap-3 rounded-2xl bg-text-primary py-2.5 pl-3 pr-5 text-sm font-medium text-white shadow-lg motion-reduce:animate-none"
+          >
+            <Avatar name={notice.name} size="sm" />
+            Handed off to {notice.name}.
+          </div>
+        )}
+      </div>
     </div>
   );
 }
